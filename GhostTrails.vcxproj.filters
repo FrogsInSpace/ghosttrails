@@ -2,7 +2,6 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <ClCompile Include="src/Logging.cpp" />
-    <ClCompile Include="src/DialogProcs.cpp" />
     <ClCompile Include="src/DlgProgress.cpp" />
     <ClCompile Include="src/DllEntry.cpp" />
     <ClCompile Include="src/FlowEventFilter.cpp" />
@@ -13,6 +12,18 @@
     <ClCompile Include="src/ScopeLock.cpp" />
     <ClCompile Include="src/TrailSource.cpp" />
     <ClCompile Include="src/MaxProgress.cpp" />
+    <ClCompile Include="src/ui/GTRollups.cpp">
+      <Filter>Qt</Filter>
+    </ClCompile>
+    <ClCompile Include="src/ui/GTDialogs.cpp">
+      <Filter>Qt</Filter>
+    </ClCompile>
+    <ClCompile Include="src/Generated/moc_GTRollups.cpp">
+      <Filter>Qt\Generated</Filter>
+    </ClCompile>
+    <ClCompile Include="src/Generated/moc_GTDialogs.cpp">
+      <Filter>Qt\Generated</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src/atlassert.h" />
@@ -27,27 +38,85 @@
     <ClInclude Include="src/ScopeLock.h" />
     <ClInclude Include="src/TrailSource.h" />
     <ClInclude Include="src/resource.h" />
+    <ClInclude Include="src/ghosttrailsparams.h" />
+    <ClInclude Include="src/version.h" />
+    <ClInclude Include="src/ui/GhostTrailsQtUI.h">
+      <Filter>Qt</Filter>
+    </ClInclude>
+    <ClInclude Include="src/ui/GTQtResources.h">
+      <Filter>Qt</Filter>
+    </ClInclude>
+    <ClInclude Include="src/ui/GTRollups.h">
+      <Filter>Qt</Filter>
+    </ClInclude>
+    <ClInclude Include="src/ui/GTDialogs.h">
+      <Filter>Qt</Filter>
+    </ClInclude>
+    <ClInclude Include="src/Generated/ui_GTMainRollup.h">
+      <Filter>Qt\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src/Generated/ui_GTMeshRollup.h">
+      <Filter>Qt\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src/Generated/ui_GTApplyRollup.h">
+      <Filter>Qt\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src/Generated/ui_GTParticleRollup.h">
+      <Filter>Qt\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src/Generated/ui_GTAboutDialog.h">
+      <Filter>Qt\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src/Generated/ui_GTAddEventsDialog.h">
+      <Filter>Qt\Generated</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="GhostTrails.def" />
     <None Include="changeLog.txt" />
-    <None Include="src/res/tire1.jpg">
-      <Filter>res</Filter>
-    </None>
-    <None Include="src/res/tire1_100x35.bmp">
-      <Filter>res</Filter>
-    </None>
     <None Include="src/res/trails_bgthin.bmp">
       <Filter>res</Filter>
+    </None>
+    <None Include="src/res/GitHub_Lockup_Black.png">
+      <Filter>res</Filter>
+    </None>
+    <None Include="src/ui/GTMainRollup.ui">
+      <Filter>Qt\Forms</Filter>
+    </None>
+    <None Include="src/ui/GTMeshRollup.ui">
+      <Filter>Qt\Forms</Filter>
+    </None>
+    <None Include="src/ui/GTApplyRollup.ui">
+      <Filter>Qt\Forms</Filter>
+    </None>
+    <None Include="src/ui/GTParticleRollup.ui">
+      <Filter>Qt\Forms</Filter>
+    </None>
+    <None Include="src/ui/GTAboutDialog.ui">
+      <Filter>Qt\Forms</Filter>
+    </None>
+    <None Include="src/ui/GTAddEventsDialog.ui">
+      <Filter>Qt\Forms</Filter>
     </None>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="res">
       <UniqueIdentifier>{78d25ddf-a563-47bd-93de-d371e8a4cdb5}</UniqueIdentifier>
-      <Extensions>.bmp;.jpg</Extensions>
+      <Extensions>.bmp;.jpg;.png</Extensions>
+    </Filter>
+    <Filter Include="Qt">
+      <UniqueIdentifier>{5b2f3a10-6c1e-4d7a-9a41-2f0c8e6d1b01}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Qt\Forms">
+      <UniqueIdentifier>{5b2f3a10-6c1e-4d7a-9a41-2f0c8e6d1b02}</UniqueIdentifier>
+      <Extensions>ui</Extensions>
+    </Filter>
+    <Filter Include="Qt\Generated">
+      <UniqueIdentifier>{5b2f3a10-6c1e-4d7a-9a41-2f0c8e6d1b03}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="src\GhostTrails.rc" />
+    <ResourceCompile Include="src\VersionInfo.rc" />
   </ItemGroup>
 </Project>

@@ -1,70 +1,19 @@
 #ifndef _DLGPROGRESS_H_
 #define _DLGPROGRESS_H_
 
-class Interface;
+#include <functional>
 
 #include "IProgress.h"
-#include "ParticleState.h"
-
-// ----------------------------------------------------------------------------
-
-// Structure used to pass recalculation info to background thread
-//
-struct RecalcThreadParams {
- public:
-  ParticleSystemState* pPartState;
-  Interval animRange;
-  IProgress* pProgress;
-  INode* pParticleNode;
-  Tab<INode*>* pEventList;
-};
 
 // ---------------------------------------------------------------------------
 //
 // DlgProgress.h
 //
-// Class that handles progress update and cancellation messages in Max
-// by displaying a modal dialog with a progress bar and cancel button
+// Implementations of IProgress. The former modal progress dialog (DlgProgress) with its worker thread was not in use anymore and is gone.
 //
 // ---------------------------------------------------------------------------
 
-class DlgProgress : public IProgress {
- public:
-  enum { STATE_UNSTARTED, STATE_RUNNING, STATE_FINISHED };
-
-  DlgProgress(ParticleSystemState*, Interval, INode*,
-              Tab<INode*>* pEventList = NULL);
-
-  int doRecalc();
-
-  void progressStart();
-  void progressNotify(int progress, int total);
-  void progressEnd();
-
-  bool isCancelled();
-
-#ifdef MAX64
-  static INT_PTR CALLBACK ProgressDlgProc(HWND hDlg, UINT iMsg, WPARAM wParam,
-                                          LPARAM lParam);
-#else
-  static BOOL CALLBACK ProgressDlgProc(HWND hDlg, UINT iMsg, UINT wParam,
-                                       LONG lParam);
-#endif
-
- private:
-  static DlgProgress* currentInstance;
-
-  int currentProgress;
-  int progressTotal;
-  int progressState;
-
-  bool cancelled;
-
-  RecalcThreadParams recalcParams;
-};
-
-// ----------------------------------------------------------------------------
-
+// Ignores all progress messages.
 class NullProgress : public IProgress {
  public:
   NullProgress(){};
@@ -78,22 +27,25 @@ class NullProgress : public IProgress {
 
 // ----------------------------------------------------------------------------
 
+// Reports the progress as a percentage to a button of the UI. The button itself is not known here: the UI passes the functions that set
+// the percentage text, and that reset the text of the button. The percentage is reported only when it changes.
+// The optional cancel function is polled by the progress users (once per time step), it returns true to abort the operation.
 class ButtonProgress : public IProgress {
  private:
-  HWND hButton;
+  std::function<void(int)> setPercent;
+  std::function<void()> reset;
+  std::function<bool()> cancelCheck;
   int curPct;
 
-  void setButtonPctText();
-  void resetButtonText();
-
  public:
-  ButtonProgress(HWND hWnd) : hButton(hWnd), curPct(0){};
+  ButtonProgress(std::function<void(int)> setPercentFn, std::function<void()> resetFn, std::function<bool()> cancelCheckFn = nullptr)
+      : setPercent(std::move(setPercentFn)), reset(std::move(resetFn)), cancelCheck(std::move(cancelCheckFn)), curPct(0){};
 
   virtual void progressStart();
   virtual void progressNotify(int progress, int total);
   virtual void progressEnd();
 
-  virtual bool isCancelled() { return false; };
+  virtual bool isCancelled() { return cancelCheck && cancelCheck(); };
 };
 
 #endif  // _DLGPROGRESS_H_

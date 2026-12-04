@@ -137,6 +137,11 @@ void ParticleState::addKey(const ParticlePositionKey& key) {
 
 void ParticleState::clearKeys() { keys_.clear(); }
 
+void ParticleState::freeKeys() {
+  std::vector<ParticlePositionKey>().swap(keys_);
+  birthTime_ = deathTime_ = 0;
+}
+
 // ---------------------------------------------------------------------------
 
 void ParticleState::deleteKey(int idx) {
@@ -306,11 +311,15 @@ void ParticleSystemState::makeTestSpline(std::wstring splineName) {
 
   // init the selection info.
   bezShape.UpdateSels();
+  bezShape.InvalidateGeomCache();
 
   // create the node to put the object in the scene
   INode* splineNode = ip->CreateObjectNode(splShape);
   splineNode->SetName(
     const_cast<TCHAR*>(static_cast<const TCHAR*>(splineName.data())));
+
+  // Without a redraw the new spline is not displayed until the viewports are refreshed
+  ip->RedrawViews(ip->GetTime());
 }
 
 // ---------------------------------------------------------------------------
@@ -342,6 +351,38 @@ void ParticleSystemState::calculateMaximumParticleAge() {
     TimeValue curTime = pstate.getDeathTime() - pstate.getBirthTime();
     if (curTime > maximumAge) maximumAge = curTime;
   }
+}
+
+// ---------------------------------------------------------------------------
+
+ParticleSystemState::Statistics ParticleSystemState::getStatistics() const {
+  Statistics stats;
+  stats.sourceType = psType;
+  stats.numPaths = static_cast<int>(particles.size());
+
+  bool first = true;
+  for (const ParticleState& particle : particles) {
+    const int keys = particle.numKeys();
+    stats.numKeys += keys;
+    if (keys > stats.maxKeysPerPath) stats.maxKeysPerPath = keys;
+    if (keys >= 2) ++stats.numTrailPaths;
+
+    if (keys > 0) {
+      if (first || particle.getBirthTime() < stats.firstBirth) stats.firstBirth = particle.getBirthTime();
+      if (first || particle.getDeathTime() > stats.lastDeath) stats.lastDeath = particle.getDeathTime();
+      const TimeValue life = particle.getDeathTime() - particle.getBirthTime();
+      if (life > stats.maxLifeTime) stats.maxLifeTime = life;
+      first = false;
+    }
+  }
+
+  // Size in the file, see save(): header of the state, per particle birth, death, key count and material ID, per key the matrix, time and age
+  const unsigned long long particleBytes = 3 * sizeof(TimeValue) + sizeof(int) + sizeof(int);
+  const unsigned long long keyBytes = sizeof(Matrix3) + 2 * sizeof(TimeValue);
+  stats.sceneBytes = 7 * sizeof(int) + particleBytes * particles.size() + keyBytes * static_cast<unsigned long long>(stats.numKeys);
+
+  stats.memoryBytes = sizeof(ParticleState) * particles.size() + sizeof(ParticlePositionKey) * static_cast<unsigned long long>(stats.numKeys);
+  return stats;
 }
 
 // ---------------------------------------------------------------------------

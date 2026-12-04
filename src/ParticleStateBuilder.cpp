@@ -22,6 +22,11 @@
 #include "ParticleFlow/IParticleGroup.h"
 #endif
 
+#include <unordered_map>
+
+// tyFlow SDK header (MIT licensed, see the notice inside). Needs only the Max SDK, tyFlow itself is detected at run time.
+#include "tyFlow/tyParticleObjectExt.h"
+
 #include "IProgress.h"
 #include "Logging.h"
 #include "ParticleState.h"
@@ -61,6 +66,34 @@ bool ParticleStateBuilder::isParticleFlowNode(INode* node) {
 }
 
 // ---------------------------------------------------------------------------
+
+// Same rule as GhostTrails::isSkippedTrail() (the "Start at Particle" is 1 based)
+bool ParticleStateBuilder::keepPath(int pathIndex, int startParticle, int skipParticle) {
+  const int first = (startParticle > 1 ? startParticle : 1) - 1;
+  const int step = skipParticle > 1 ? skipParticle : 1;
+  return pathIndex >= first && ((pathIndex - first) % step) == 0;
+}
+
+// The forced variant works even when the "Enable Particle Interface" option of the tyFlow is off.
+bool ParticleStateBuilder::isTyFlowNode(INode* node) {
+  if (!node) return false;
+  BaseObject* obj = node->GetObjectRef();
+  return obj && tyFlow::GetTyParticleInterfaceForced(obj) != nullptr;
+}
+
+// ---------------------------------------------------------------------------
+
+bool ParticleStateBuilder::isLegacyParticleNode(INode* node) {
+  if (!node || !node->GetObjectRef()) return false;
+  if (isTyFlowNode(node)) return false;
+#if MAX_RELEASE >= 6000
+  // Particle Flow: the same test as in isParticleFlowNode(), without its debug output and its particle query
+  if (GetParticleObjectExtInterface(node->GetObjectRef())) return false;
+#endif
+  return true;
+}
+
+// ---------------------------------------------------------------------------
 // Fill in a ParticleSystemState from a particle system.
 //
 // state		- the ParticleSystemState to fill in
@@ -75,17 +108,21 @@ int ParticleStateBuilder::buildState(ParticleSystemState& state,
                                      INode* pParticleSystem,
                                      TimeValue startTime, TimeValue endTime,
                                      TimeValue stepTime, IProgress* pProgress,
-                                     Tab<INode*>* pfEventList) {
+                                     Tab<INode*>* pfEventList, int startParticle, int skipParticle) {
   // Are we a Particle Flow object?
   LOGIT;
+  // tyFlow first: its legacy IParticleObjectExt only knows the particle count, the per born index lookups all fail.
+  if (isTyFlowNode(pParticleSystem)) {
+    return buildTyFlowState(state, pParticleSystem, startTime, endTime, stepTime, pProgress, startParticle, skipParticle);
+  }
   if (isParticleFlowNode(pParticleSystem)) {
     LOGIT;
     return buildParticleFlowState(state, pParticleSystem, startTime, endTime,
-                                  stepTime, pProgress, pfEventList);
+                                  stepTime, pProgress, pfEventList, startParticle, skipParticle);
   } else {
     LOGIT;
     return buildParticleSystemState(state, pParticleSystem, startTime, endTime,
-                                    stepTime, pProgress);
+                                    stepTime, pProgress, startParticle, skipParticle);
   }
 }
 
@@ -102,7 +139,7 @@ int ParticleStateBuilder::buildState(ParticleSystemState& state,
 int ParticleStateBuilder::buildParticleFlowState(
     ParticleSystemState& state, INode* pParticleSystem, TimeValue startTime,
     TimeValue endTime, TimeValue stepTime, IProgress* pProgress,
-    Tab<INode*>* pfEventList) {
+    Tab<INode*>* pfEventList, int startParticle, int skipParticle) {
 #if MAX_RELEASE >= 6000
   //
   // Some Notes
@@ -123,6 +160,7 @@ int ParticleStateBuilder::buildParticleFlowState(
   std::map<INode*, int> groupParticleCount;
 
   BOOL bRenderStateForced = FALSE;
+  IPFSystem* iSystem = nullptr;  // outside of the try block, so the render state is also reset on cancel and on exceptions
 
   LOGIT;
   try {
@@ -143,13 +181,16 @@ int ParticleStateBuilder::buildParticleFlowState(
 
     // We have to put the particle system into the renders state so that
     // PFOperatorMaterialFrequency::Proceed will set the materialID channel
-    IPFSystem* iSystem = GetPFSystemInterface(pParticleSystem->GetObjectRef());
+    iSystem = GetPFSystemInterface(pParticleSystem->GetObjectRef());
     if (iSystem && !iSystem->IsRenderState()) {
       iSystem->SetRenderState(true);
       bRenderStateForced = true;
     }
 
-    if (!pIParticle) return PSB_ERROR;
+    if (!pIParticle) {
+      if (bRenderStateForced && iSystem) iSystem->SetRenderState(false);
+      return PSB_ERROR;
+    }
 
     LOGIT;
     if (pProgress) pProgress->progressStart();
@@ -175,6 +216,9 @@ int ParticleStateBuilder::buildParticleFlowState(
         if (pProgress->isCancelled()) {
           pProgress->progressEnd();
           state.clearParticles();
+          // Restore the render state and the time, like at the regular end
+          if (bRenderStateForced && iSystem) iSystem->SetRenderState(false);
+          pIParticle->UpdateParticles(pParticleSystem, curTime);
           return PSB_ERROR;
         }
         pProgress->progressNotify(t - startTime, endTime - startTime);
@@ -191,7 +235,8 @@ int ParticleStateBuilder::buildParticleFlowState(
         // Get the matching BornID for this particle.
         // int bornID = pIParticle->GetParticleBornIndex(part);
 
-        if (bornID >= 0) {
+        // Paths that are filtered out stay empty (placeholders), so their keys are not stored
+        if (bornID >= 0 && keepPath(bornID, startParticle, skipParticle)) {
           if (bornID > (state.numParticles() - 1)) {
             DebugPrint(_T("RESIZING to %d\n"), bornID + 1);
             state.setNumParticles(bornID + 1);
@@ -286,6 +331,7 @@ int ParticleStateBuilder::buildParticleFlowState(
         _T("Exception thrown in ")
         _T("ParticleStateBuilder::buildParticleFlowState\n"));
     state.clearParticles();
+    if (bRenderStateForced && iSystem) iSystem->SetRenderState(false);
     return PSB_ERROR;
   }
 
@@ -300,6 +346,85 @@ int ParticleStateBuilder::buildParticleFlowState(
 
 #endif  // #if MAX_RELEASE >= 6000
 
+  return PSB_OK;
+}
+
+// ---------------------------------------------------------------------------
+// Fill in a ParticleSystemState from a tyFlow object (or tyCache), using the index based tyFlow particle interface.
+// Particles are identified over time by their (64 bit) birth ID, which is mapped to a dense path index.
+//
+int ParticleStateBuilder::buildTyFlowState(ParticleSystemState& state, INode* pParticleSystem, TimeValue startTime,
+                                           TimeValue endTime, TimeValue stepTime, IProgress* pProgress, int startParticle,
+                                           int skipParticle) {
+  state.clearParticles();
+  state.setSourceSystemType(ParticleSystemState::PS_PARTICLEFLOW);
+
+  if (!pParticleSystem || stepTime <= 0) return PSB_ERROR;
+
+  tyFlow::tyParticleInterface* pTy = tyFlow::GetTyParticleInterfaceForced(pParticleSystem->GetObjectRef());
+  if (!pTy) return PSB_ERROR;
+
+  const TSTR pluginName(_T("ghosttrails"));
+  const TimeValue curTime = GetCOREInterface()->GetTime();  // to set it back afterwards
+
+  try {
+    if (pProgress) pProgress->progressStart();
+
+    std::unordered_map<__int64, int> pathOfId;  // birth ID -> index in state
+
+    for (TimeValue t = startTime; t <= endTime; t += stepTime) {
+      if (pProgress) {
+        if (pProgress->isCancelled()) {
+          pProgress->progressEnd();
+          state.clearParticles();
+          pTy->UpdateTyParticles(pParticleSystem, curTime, pluginName);
+          return PSB_ERROR;
+        }
+        pProgress->progressNotify(t - startTime, endTime - startTime);
+      }
+
+      // Wraps UpdateParticles, do not call both.
+      pTy->UpdateTyParticles(pParticleSystem, t, pluginName);
+
+      const int num = pTy->NumParticles();
+      for (int i = 0; i < num; i++) {
+        const __int64 id = pTy->GetParticleBornIndex64(i);
+
+        auto it = pathOfId.find(id);
+        if (it == pathOfId.end()) {
+          const int newIdx = state.numParticles();
+          state.setNumParticles(newIdx + 1);
+          it = pathOfId.emplace(id, newIdx).first;
+          if (keepPath(newIdx, startParticle, skipParticle)) {
+            const int matId = pTy->GetParticleMatIDByIndex(i);  // -1: no override
+            state.getParticle(newIdx).setMtlID(matId < 0 ? 0 : matId);
+          }
+        }
+
+        // Paths that are filtered out stay empty (placeholders), so their keys are not stored
+        if (!keepPath(it->second, startParticle, skipParticle)) continue;
+
+        ParticleState& partState = state.getParticle(it->second);
+
+        // Only living particles are listed by index, so a missing particle simply gets no further keys.
+        const TimeValue age = pTy->GetParticleAgeByIndex(i);
+        if (const Matrix3* tm = pTy->GetParticleTMByIndex(i)) {
+          partState.addKey(ParticlePositionKey(t, *tm, age));
+        } else if (const Point3* pos = pTy->GetParticlePositionByIndex(i)) {
+          partState.addKey(ParticlePositionKey(t, *pos, age));
+        }
+      }
+    }
+
+    pTy->UpdateTyParticles(pParticleSystem, curTime, pluginName);  // back to the current time
+  } catch (...) {
+    DebugPrint(_T("Exception thrown in ParticleStateBuilder::buildTyFlowState\n"));
+    state.clearParticles();
+    return PSB_ERROR;
+  }
+
+  if (pProgress) pProgress->progressEnd();
+  state.calculateMaximumParticleAge();
   return PSB_OK;
 }
 
@@ -342,7 +467,7 @@ int ParticleStateBuilder::findParticleMtlID(TimeValue curTime,
 //
 int ParticleStateBuilder::buildParticleSystemState(
     ParticleSystemState& state, INode* pParticleSystem, TimeValue startTime,
-    TimeValue endTime, TimeValue stepTime, IProgress* pProgress) {
+    TimeValue endTime, TimeValue stepTime, IProgress* pProgress, int startParticle, int skipParticle) {
   LOGIT;
   int retval = PSB_OK;
 
@@ -518,6 +643,12 @@ int ParticleStateBuilder::buildParticleSystemState(
   if (pProgress) pProgress->progressEnd();
 
   LOGIT;
+  // The paths are committed in the order the particles died, so the index is only known now. The paths that do not pass the
+  // "start at / every Nth particle" filter keep an empty placeholder (their keys are not stored).
+  for (int i = 0; i < state.numParticles(); i++) {
+    if (!keepPath(i, startParticle, skipParticle)) state.getParticle(i).freeKeys();
+  }
+
   state.calculateMaximumParticleAge();
 
   LOGIT;

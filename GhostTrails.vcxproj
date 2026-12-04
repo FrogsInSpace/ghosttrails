@@ -6,6 +6,14 @@
     <ConfigurationType>DynamicLibrary</ConfigurationType>
   </PropertyGroup>
   <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Hybrid-Max2027|x64">
+      <Configuration>Hybrid-Max2027</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Hybrid-Max2026|x64">
+      <Configuration>Hybrid-Max2026</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
     <ProjectConfiguration Include="Hybrid-Max2025|x64">
       <Configuration>Hybrid-Max2025</Configuration>
       <Platform>x64</Platform>
@@ -50,13 +58,16 @@
       <Configuration>Release-Max2018</Configuration>
       <Platform>x64</Platform>
     </ProjectConfiguration>
-    <ProjectConfiguration Include="Release-Max2017|x64">
-      <Configuration>Release-Max2017</Configuration>
-      <Platform>x64</Platform>
-    </ProjectConfiguration>
   </ItemGroup>
+  <PropertyGroup Label="Qt Files">
+    <!-- processed by propertysheets\QtBuildSteps.props (moc and uic), output goes to src\Generated -->
+    <QT_UI_FILES>src\ui\GTMainRollup.ui;src\ui\GTMeshRollup.ui;src\ui\GTApplyRollup.ui;src\ui\GTParticleRollup.ui;src\ui\GTAboutDialog.ui;src\ui\GTAddEventsDialog.ui</QT_UI_FILES>
+    <QT_H_FILES>src\ui\GTRollups.h;src\ui\GTDialogs.h</QT_H_FILES>
+  </PropertyGroup>
   <ImportGroup Label="PropertySheets">
     <Import Project="$(ProjectDir)propertysheets\MaxSDKSetup.props" />
+    <Import Project="$(ProjectDir)propertysheets\QtSetup.props" />
+    <Import Project="$(ProjectDir)propertysheets\QtBuildSteps.props" />
   </ImportGroup>
   <ImportGroup Label="PropertySheets">
     <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
@@ -74,7 +85,7 @@
       <SuppressStartupBanner>true</SuppressStartupBanner>
     </Midl>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(MaxSDKPath)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>.\src;.\src\ui;$(MaxSDKPath)\include;$(QTDIR)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>MAX64;CUSTOM_MFC;WIN32;_WINDOWS;SHELL32LIB;UNICODE;_UNICODE;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <InlineFunctionExpansion>OnlyExplicitInline</InlineFunctionExpansion>
       <StringPooling>true</StringPooling>
@@ -91,8 +102,8 @@
       <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ResourceCompile>
     <Link>
-      <AdditionalDependencies>bmm.lib;core.lib;geom.lib;gfx.lib;mesh.lib;maxutil.lib;maxscrpt.lib;paramblk2.lib;particleflow.lib;ParticleFlowTools.lib;%(AdditionalDependencies)</AdditionalDependencies>
-      <AdditionalLibraryDirectories>$(MaxSdkLib);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>bmm.lib;core.lib;geom.lib;gfx.lib;mesh.lib;maxutil.lib;maxscrpt.lib;paramblk2.lib;particleflow.lib;ParticleFlowTools.lib;$(QTLIBS);%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>$(MaxSdkLib);$(QTDIR)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <ModuleDefinitionFile>.\GhostTrails.def</ModuleDefinitionFile>
       <RandomizedBaseAddress>false</RandomizedBaseAddress>
       <DataExecutionPrevention>
@@ -109,8 +120,8 @@
     </Midl>
     <ClCompile>
       <Optimization>Disabled</Optimization>
-      <AdditionalIncludeDirectories>$(MaxSDKPath)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>MAX64;CUSTOM_MFC;WIN32;_WINDOWS;SHELL32LIB;UNICODE;_UNICODE;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>.\src;.\src\ui;$(MaxSDKPath)\include;$(QTDIR)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>GT_SHOW_LOG_OPTION;MAX64;CUSTOM_MFC;WIN32;_WINDOWS;SHELL32LIB;UNICODE;_UNICODE;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
       <BrowseInformation>true</BrowseInformation>
@@ -122,8 +133,8 @@
     </ResourceCompile>
     <Link>
       <SuppressStartupBanner>true</SuppressStartupBanner>
-      <AdditionalDependencies>bmm.lib;core.lib;geom.lib;gfx.lib;mesh.lib;maxutil.lib;maxscrpt.lib;paramblk2.lib;particleflow.lib;%(AdditionalDependencies)</AdditionalDependencies>
-      <AdditionalLibraryDirectories>$(MaxSdkLib);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>bmm.lib;core.lib;geom.lib;gfx.lib;mesh.lib;maxutil.lib;maxscrpt.lib;paramblk2.lib;particleflow.lib;$(QTLIBS);%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>$(MaxSdkLib);$(QTDIR)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <ModuleDefinitionFile>.\GhostTrails.def</ModuleDefinitionFile>
       <RandomizedBaseAddress>false</RandomizedBaseAddress>
       <TargetMachine>MachineX64</TargetMachine>
@@ -147,6 +158,12 @@
     <ClInclude Include="src/atlassert.h" />
     <ClInclude Include="src/DlgProgress.h" />
     <ClInclude Include="src/GhostTrails.h" />
+    <ClInclude Include="src/ghosttrailsparams.h" />
+    <ClInclude Include="src/ui/GhostTrailsQtUI.h" />
+    <ClInclude Include="src/ui/GTQtResources.h" />
+    <ClInclude Include="src/ui/GTRollups.h" />
+    <ClInclude Include="src/ui/GTDialogs.h" />
+    <ClInclude Include="src/version.h" />
     <ClInclude Include="src/IProgress.h" />
     <ClInclude Include="src/Logging.h" />
     <ClInclude Include="src/MaxProgress.h" />
@@ -155,18 +172,30 @@
     <ClInclude Include="src/ParticleStateBuilder.h" />
     <ClInclude Include="src/ScopeLock.h" />
     <ClInclude Include="src/TrailSource.h" />
+    <ClInclude Include="src/tyFlow/tyParticleObjectExt.h" />
+    <ClInclude Include="src/tyFlow/tyVolumeObjectExt.h" />
     <ClInclude Include="src/resource.h" />
+    <ClInclude Include="src/Generated/ui_GTMainRollup.h" />
+    <ClInclude Include="src/Generated/ui_GTMeshRollup.h" />
+    <ClInclude Include="src/Generated/ui_GTApplyRollup.h" />
+    <ClInclude Include="src/Generated/ui_GTParticleRollup.h" />
+    <ClInclude Include="src/Generated/ui_GTAboutDialog.h" />
+    <ClInclude Include="src/Generated/ui_GTAddEventsDialog.h" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="src/res/tire1.jpg" />
-    <None Include="src/res/tire1_100x35.bmp" />
+    <None Include="src/ui/GTMainRollup.ui" />
+    <None Include="src/ui/GTMeshRollup.ui" />
+    <None Include="src/ui/GTApplyRollup.ui" />
+    <None Include="src/ui/GTParticleRollup.ui" />
+    <None Include="src/ui/GTAboutDialog.ui" />
+    <None Include="src/ui/GTAddEventsDialog.ui" />
     <None Include="src/res/trails_bgthin.bmp" />
+    <None Include="src/res/GitHub_Lockup_Black.png" />
     <None Include="GhostTrails.def" />
     <None Include="changeLog.txt" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src/Logging.cpp" />
-    <ClCompile Include="src/DialogProcs.cpp" />
     <ClCompile Include="src/DlgProgress.cpp" />
     <ClCompile Include="src/DllEntry.cpp" />
     <ClCompile Include="src/FlowEventFilter.cpp" />
@@ -177,9 +206,14 @@
     <ClCompile Include="src/ScopeLock.cpp" />
     <ClCompile Include="src/TrailSource.cpp" />
     <ClCompile Include="src/MaxProgress.cpp" />
+    <ClCompile Include="src/ui/GTRollups.cpp" />
+    <ClCompile Include="src/ui/GTDialogs.cpp" />
+    <ClCompile Include="src/Generated/moc_GTRollups.cpp" />
+    <ClCompile Include="src/Generated/moc_GTDialogs.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="src\GhostTrails.rc" />
+    <ResourceCompile Include="src\VersionInfo.rc" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

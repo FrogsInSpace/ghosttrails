@@ -1,6 +1,13 @@
 CHANGELOG
 =========
 
+Unreleased by Josef 'spacefrog' Wienerroither
+-------
+  - The user interface was converted from Win32 dialogs to Qt (P_AUTO_UI_QT).
+  - Minimum supported version is now 3dsmax 2018 (3dsmax 2017 dropped).
+  - Removed dead code: progress dialog, wizard code, registration/beta code, unused resources.
+  - The regenerate progress of the particle trails is shown in the button text.
+
 3.8.1.0 (2026-03-26) by Josef 'spacefrog' Wienerroither
 -------
   - 3dsmax 2027 build.

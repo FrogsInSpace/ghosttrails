@@ -1,0 +1,41 @@
+// Version resource of the plugin. The numbers come from version.h (the single place to change the version).
+// This file is compiled separately from GhostTrails.rc, so the Visual Studio resource editor does not touch it. Edit it as plain text.
+#include "winres.h"
+#include "version.h"
+
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+#pragma code_page(1252)
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION GHOSTTRAILS_VERSION_COMMAS
+ PRODUCTVERSION GHOSTTRAILS_VERSION_COMMAS
+ FILEFLAGSMASK 0x3fL
+#ifdef _DEBUG
+ FILEFLAGS 0x1L
+#else
+ FILEFLAGS 0x0L
+#endif
+ FILEOS 0x40004L
+ FILETYPE 0x2L
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "Comments", "GhostTrails ghosting modifier for 3dsmax. " GHOSTTRAILS_FORK_TEXT
+            VALUE "CompanyName", GHOSTTRAILS_BANNER_URL
+            VALUE "FileDescription", "GhostTrails"
+            VALUE "FileVersion", GHOSTTRAILS_VERSION_TEXT
+            VALUE "InternalName", "GhostTrails"
+            VALUE "LegalCopyright", "Copyright 2000-2024 Andrew Reid"
+            VALUE "OriginalFilename", "GhostTrails.dlm"
+            VALUE "ProductName", "GhostTrails"
+            VALUE "ProductVersion", GHOSTTRAILS_VERSION_TEXT
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
