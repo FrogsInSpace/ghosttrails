@@ -28,10 +28,12 @@ class ParticleStateBuilder {
   // pProgress	- pointer to a progress notifier
   // pfEventList	- list of PFlow events to build a state for (can be
   // NULL)
+  // startParticle, skipParticle - only every skipParticle'th path, beginning with the startParticle'th (1 based), gets keys. The other
+  // paths stay in the state as empty placeholders, so the path indices stay the same as the particle indices of the mesh generation.
   static int buildState(ParticleSystemState& pstate, INode* pParticleSystem,
                         TimeValue startTime, TimeValue endTime,
                         TimeValue stepTime, IProgress* pProgress,
-                        Tab<INode*>* pfEventList = NULL);
+                        Tab<INode*>* pfEventList = NULL, int startParticle = 1, int skipParticle = 1);
 
   static bool isParticleFlowNode(INode* node);
   static bool isTyFlowNode(INode* node);
@@ -42,11 +44,14 @@ class ParticleStateBuilder {
                                     INode* pParticleSystem, TimeValue startTime,
                                     TimeValue endTime, TimeValue stepTime,
                                     IProgress* pProgress,
-                                    Tab<INode*>* pfEventList);
+                                    Tab<INode*>* pfEventList, int startParticle, int skipParticle);
 
   // tyFlow objects (index based tyFlow particle interface)
   static int buildTyFlowState(ParticleSystemState& pstate, INode* pParticleSystem, TimeValue startTime,
-                              TimeValue endTime, TimeValue stepTime, IProgress* pProgress);
+                              TimeValue endTime, TimeValue stepTime, IProgress* pProgress, int startParticle, int skipParticle);
+
+  // Does the path with this index pass the "start at / every Nth particle" filter? (same rule as the mesh generation)
+  static bool keepPath(int pathIndex, int startParticle, int skipParticle);
 
   // Find the material ID from a PFlow particle group node and return it. IF
   // it can't be found, return 1.
@@ -57,7 +62,7 @@ class ParticleStateBuilder {
   static int buildParticleSystemState(ParticleSystemState& pstate,
                                       INode* pParticleSystem,
                                       TimeValue startTime, TimeValue endTime,
-                                      TimeValue stepTime, IProgress* pProgress);
+                                      TimeValue stepTime, IProgress* pProgress, int startParticle, int skipParticle);
 
  private:
   // "special" value for particle age to indicate

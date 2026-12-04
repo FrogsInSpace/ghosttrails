@@ -137,6 +137,11 @@ void ParticleState::addKey(const ParticlePositionKey& key) {
 
 void ParticleState::clearKeys() { keys_.clear(); }
 
+void ParticleState::freeKeys() {
+  std::vector<ParticlePositionKey>().swap(keys_);
+  birthTime_ = deathTime_ = 0;
+}
+
 // ---------------------------------------------------------------------------
 
 void ParticleState::deleteKey(int idx) {

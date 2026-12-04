@@ -74,6 +74,8 @@ class ParticleState {
   ParticlePositionKey& getKey(int idx);
   void addKey(const ParticlePositionKey&);
   void clearKeys();
+  // Deletes the keys and gives their memory back (clearKeys() keeps the capacity)
+  void freeKeys();
   void deleteKey(int idx);
 
   int getMtlID() const;

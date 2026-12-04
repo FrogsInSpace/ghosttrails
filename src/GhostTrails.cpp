@@ -2468,10 +2468,17 @@ void GhostTrails::RecalculateParticleTrails(IProgress* pProgress) {
     pEventList = &eventList;
   }
 
+  // Only the paths that pass the "start at / every Nth particle" filter are stored. A change of these settings needs a new Regenerate
+  // to show trails of more particles (a larger N works without).
+  int startParticle = 1;
+  int skipParticle = 1;
+  pblock->GetValue(pb_startpart, 0, startParticle, FOREVER);
+  pblock->GetValue(pb_skippart, 0, skipParticle, FOREVER);
+
   NullProgress nullProgress;
   ParticleStateBuilder::buildState(partState, pParticleNode, animRange.Start(),
     animRange.End(), GetTicksPerFrame(),
-    pProgress ? pProgress : &nullProgress, pEventList);
+    pProgress ? pProgress : &nullProgress, pEventList, startParticle, skipParticle);
 
   // DlgProgress dlgProgress(&partState, animRange, pParticleNode, pEventList,
   // limited);  dlgProgress.doRecalc();

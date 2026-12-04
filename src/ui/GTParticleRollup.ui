@@ -151,6 +151,9 @@
    </item>
    <item>
     <widget class="QGroupBox" name="particleGroup">
+     <property name="toolTip">
+      <string>Only the particles that pass this filter are stored by Regenerate. After a change that adds particles (a smaller Nth value, another start), Regenerate again.</string>
+     </property>
      <property name="title">
       <string>Particles</string>
      </property>
