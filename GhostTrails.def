@@ -1,4 +1,3 @@
-LIBRARY GhostTrails
 EXPORTS
 	LibDescription			@1
 	LibNumberClasses		@2
