@@ -128,7 +128,10 @@ class GhostTrails : public Modifier, public GTInterface, public GTParamIds {
   IParamBlock2* GetParamBlockByID(BlockID id);
   virtual void DeleteThis();
 
-  BOOL GetShapeAtTime(INode*, PolyShape&, TimeValue, int);
+  // Gets the shape just below the modifier at the given time. inputState (the object state ModifyObject() has been called with) is used
+  // instead of evaluating the stack below the modifier, if it is valid at that time. Evaluating the stack from inside ModifyObject()
+  // can end up in ModifyObject() again.
+  BOOL GetShapeAtTime(INode*, PolyShape&, TimeValue, int, ObjectState* inputState = nullptr);
 
   int ElimVStretch(GTWorkingValues& wv);  // new to Ghost Trails version 2.0
   double GetDistanceOverRange(
@@ -154,6 +157,12 @@ class GhostTrails : public Modifier, public GTInterface, public GTParamIds {
 
   // Figures about the stored particle data (iterates over all keys, so do not call it for every UI update)
   ParticleSystemState::Statistics GetParticleStatistics() const { return partState.getStatistics(); }
+
+  // The type of the particle system the stored particle data comes from (only meaningful if there is data)
+  ParticleSystemState::ParticleSystemType GetParticleSourceType() const { return partState.getSourceSystemType(); }
+
+  // Is the assigned particle system a standard (legacy) one, i.e. neither Particle Flow nor tyFlow? Known as soon as the node is assigned.
+  BOOL IsLegacyParticleSource();
 
   // Deletes the stored particle data
   void ClearParticleTrails();
@@ -216,6 +225,10 @@ class GhostTrails : public Modifier, public GTInterface, public GTParamIds {
   CRITICAL_SECTION critSec;
 
   BOOL isRebuildingTrails;
+
+  // TRUE while ModifyObject() is running. Evaluating the node from inside the evaluation (e.g. through the node notifications) would
+  // call ModifyObject() again and again until the stack overflows, so a nested call is answered with a placeholder.
+  BOOL inModifyObject;
 
   // Whether we're logging stuff to a log file.
   static BOOL debugLogging;

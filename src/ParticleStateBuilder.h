@@ -37,6 +37,8 @@ class ParticleStateBuilder {
 
   static bool isParticleFlowNode(INode* node);
   static bool isTyFlowNode(INode* node);
+  // A standard particle system (Spray, Snow, ...): neither tyFlow nor Particle Flow. Cheap and without side effects.
+  static bool isLegacyParticleNode(INode* node);
 
  protected:
   // called by buildState()

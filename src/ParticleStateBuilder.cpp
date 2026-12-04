@@ -82,6 +82,18 @@ bool ParticleStateBuilder::isTyFlowNode(INode* node) {
 }
 
 // ---------------------------------------------------------------------------
+
+bool ParticleStateBuilder::isLegacyParticleNode(INode* node) {
+  if (!node || !node->GetObjectRef()) return false;
+  if (isTyFlowNode(node)) return false;
+#if MAX_RELEASE >= 6000
+  // Particle Flow: the same test as in isParticleFlowNode(), without its debug output and its particle query
+  if (GetParticleObjectExtInterface(node->GetObjectRef())) return false;
+#endif
+  return true;
+}
+
+// ---------------------------------------------------------------------------
 // Fill in a ParticleSystemState from a particle system.
 //
 // state		- the ParticleSystemState to fill in

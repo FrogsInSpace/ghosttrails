@@ -574,6 +574,14 @@ void GTParticleRollup::UpdateDataButtons()
 
 	// The stored data can be deleted, even if the particle trails are switched off (it is saved with the scene anyway)
 	ui->clearButton->setEnabled(hasData);
+
+	// The orientation option only matters for sources with a particle orientation (Particle Flow, tyFlow). The shapes of standard (legacy)
+	// particle systems always follow the path. A legacy system is known as soon as it is assigned: the option is switched on and disabled then.
+	// Otherwise it needs stored data of a source with a particle orientation.
+	const bool legacySource = (modifier != nullptr && modifier->IsLegacyParticleSource());
+	ui->followPathCheck->setEnabled(!legacySource && hasData && modifier->GetParticleSourceType() == ParticleSystemState::PS_PARTICLEFLOW);
+
+	// Only the enabled state is changed. The stored parameter value is left alone, so assigning a legacy source never modifies the scene data.
 }
 
 static QString FormatBytes(unsigned long long bytes)

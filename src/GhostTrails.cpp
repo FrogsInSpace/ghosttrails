@@ -356,6 +356,7 @@ GhostTrails::GhostTrails() {
 
   InitializeCriticalSection(&critSec);
   isRebuildingTrails = FALSE;
+  inModifyObject = FALSE;
 
   *_pchApplyTexFilename = 0;
   GhostTrailsDesc.MakeAutoParamBlocks(this);
@@ -539,6 +540,8 @@ public:
 
   INode* theNode;
 
+  ObjectState* inputState = nullptr;  // The object state ModifyObject() was called with (the shape below the modifier at time t).
+
   int skipParticle;   // every n'th particle...
   int startParticle;  // starting at particle m
 
@@ -590,17 +593,28 @@ Interval GhostTrails::GetValidity(TimeValue t) {
 
 // ----------------------------------------------------------------------------
 
-void GhostTrails::ModifyObject(TimeValue t, ModContext& mc, ObjectState* os,
-  INode* node) {
+void GhostTrails::ModifyObject(TimeValue t, ModContext& mc, ObjectState* os,  INode* node) {
   LOGITM("Entering ModifyObject()");
 
   // LOGIT;
   ScopeLock scopeLock(&critSec);
 
+  // Re-entrancy guard, see inModifyObject in GhostTrails.h. The flag is reset by the outermost call only (also on exceptions).
+  const bool nestedCall = (inModifyObject != FALSE);
+  struct ModifyGuard {
+    BOOL& flag;
+    bool nested;
+    ~ModifyGuard() {
+      if (!nested) flag = FALSE;
+    }
+  } modifyGuard{inModifyObject, nestedCall};
+  if (!nestedCall) inModifyObject = TRUE;
+
   // to hold the working values for the mesh calculation.
   GTWorkingValues wv;
 
   wv.t = t;
+  wv.inputState = os;
 
   Interval valid;
   valid.SetInstant(t);
@@ -608,6 +622,12 @@ void GhostTrails::ModifyObject(TimeValue t, ModContext& mc, ObjectState* os,
   // DebugPrint("In ModifyObject - time %d os = %x\n", t, os);
 
   try {
+    if (nestedCall) {
+      // Answered with the placeholder mesh of the catch block (valid for this instant only)
+      DebugPrint(_T("GhostTrails::ModifyObject called recursively\n"));
+      throw CModifyException();
+    }
+
     if (isRebuildingTrails) {
       // We don't want to redraw while the trails are rebuilding
       DebugPrint(_T("GhostTrails::ModifyObject called during trail rebuild\n"));
@@ -891,7 +911,7 @@ void GhostTrails::initializeWorkingValues(GTWorkingValues& wv) {
   if (!wv.tri) throw CModifyException();
 
   LOGIT;
-  if (!GetShapeAtTime(wv.theNode, wv.pShape, wv.t, wv.nSplineSegments)) {
+  if (!GetShapeAtTime(wv.theNode, wv.pShape, wv.t, wv.nSplineSegments, wv.inputState)) {
     LOGITM("Exception");
     throw CModifyException();
   }
@@ -1594,7 +1614,7 @@ void GhostTrails::buildMeshVertices(GTWorkingValues& wv) {
 
         PolyShape pShapet;
 
-        if (!GetShapeAtTime(wv.theNode, pShapet, levelTime, wv.nSplineSegments))
+        if (!GetShapeAtTime(wv.theNode, pShapet, levelTime, wv.nSplineSegments, wv.inputState))
           break;
 
         PolyLine& linet = pShapet.lines[poly];
@@ -1621,7 +1641,7 @@ void GhostTrails::buildMeshVertices(GTWorkingValues& wv) {
   assert(vert == wv.verts);
 
   PolyShape dummyShape;
-  GetShapeAtTime(wv.theNode, dummyShape, wv.t, wv.nSplineSegments);
+  GetShapeAtTime(wv.theNode, dummyShape, wv.t, wv.nSplineSegments, wv.inputState);
 }
 
 // ----------------------------------------------------------------------------
@@ -1983,11 +2003,24 @@ INode* GhostTrails::GetNode() {
 // ----------------------------------------------------------------------------
 
 BOOL GhostTrails::GetShapeAtTime(INode* theNode, PolyShape& theShape,
-  TimeValue tim, int splineSteps) {
+  TimeValue tim, int splineSteps, ObjectState* inputState) {
   LOGITM("Entering GetShapeAtTime()");
   // evaluate the spline shape just below the GT modifier
 
   if (!theNode) return FALSE;
+
+  // The shape below the modifier is already known (it is the input of ModifyObject()). If it is valid at the requested time (a shape that
+  // is not animated is valid at all times) it is used directly, without evaluating the stack below the modifier again.
+  if (inputState && inputState->obj && inputState->obj->SuperClassID() == SHAPE_CLASS_ID &&
+    inputState->Validity(tim).InInterval(tim)) {
+    PolyShape inShape;
+    ((ShapeObject*)inputState->obj)->MakePolyShape(tim, inShape, splineSteps);
+    ShapeHierarchy inHier;
+    inShape.OrganizeCurves(tim, &inHier);
+    inShape.Reverse(inHier.reverse);
+    theShape = inShape;
+    return TRUE;
+  }
 
   // LOGIT;
   Object* pObj = theNode->GetObjectRef();
@@ -2074,10 +2107,8 @@ BOOL GhostTrails::GetShapeAtTime(INode* theNode, PolyShape& theShape,
 
   theShape = pShape;
 
-  // LOGIT;
-  theNode->NotifyDependents(FOREVER, PART_ALL, REFMSG_CHANGE);
-  // LOGIT;
-  theNode->InvalidateWS();
+  // NOTE: the node used to be notified (NotifyDependents(REFMSG_CHANGE) + InvalidateWS()) here. This runs while the modifier is being
+  // evaluated, so it invalidated the result that was just built and made Max evaluate it again (endless re-evaluation, then a stack overflow).
 
   LOGITM("Leaving GetShapeAtTime()");
   return TRUE;
@@ -2428,6 +2459,14 @@ BOOL GhostTrails::IsParticleTrails() {
     bIsParticle, FOREVER))
     return bIsParticle;
   return FALSE;
+}
+
+// ----------------------------------------------------------------------------
+
+BOOL GhostTrails::IsLegacyParticleSource() {
+  INode* pParticleNode = NULL;
+  if (pblock) pblock->GetValue(pb_particle_node, TimeValue(0), pParticleNode, FOREVER);
+  return pParticleNode && ParticleStateBuilder::isLegacyParticleNode(pParticleNode);
 }
 
 // ----------------------------------------------------------------------------
