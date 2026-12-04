@@ -1,19 +1,13 @@
 #include "GhostTrails.h"
 
-#if MAX_RELEASE >= 6000
 #include <ParticleFlow/IParticleGroup.h>
 #include <ParticleFlow/PFExport.h>
 #include "IParticleObjectExt.h"
-#endif
 
 #include "resource.h"
 
 // Disable deprecated warnings for strcpy etc.
 #pragma warning(disable : 4996)
-
-// ----------------------------------------------------------------------------
-
-extern ParamBlockDesc2 ghosttrails_param_blk;
 
 // ----------------------------------------------------------------------------
 
@@ -32,149 +26,39 @@ int MyEnumProc::proc(ReferenceMaker *rmaker) {
 
 // ----------------------------------------------------------------------------
 
-static INT_PTR CALLBACK AddDlgProc(HWND hWnd, UINT msg, WPARAM wParam,
-                                   LPARAM lParam) {
-  GhostTrails *mod = (GhostTrails *)GetWindowLongPtr(hWnd, GWLP_USERDATA);
-
-  switch (msg) {
-    case WM_INITDIALOG: {
-      mod = (GhostTrails *)lParam;
-      SetWindowLongPtr(hWnd, GWLP_USERDATA, lParam);
-
-      for (int i = 0; i < mod->pfNodes.Count(); i++) {
-#if MAX_RELEASE_R15
-        const MCHAR *name;
-
-        name = mod->pfNodes[i]->GetName();
-
-        if (name) {
-          MCHAR title[200];
-
-          _tcscpy(title, name);
-
-          SendMessage(GetDlgItem(hWnd, IDC_EVENTLIST), LB_ADDSTRING, 0,
-                      (LPARAM)(MCHAR *)title);
-        }
-#else
-        TCHAR *name;
-
-        name = mod->pfNodes[i]->GetName();
-
-        if (name) {
-          TCHAR title[200];
-
-          _tcscpy(title, name);
-
-          SendMessage(GetDlgItem(hWnd, IDC_EVENTLIST), LB_ADDSTRING, 0,
-                      (LPARAM)(MCHAR *)title);
-        }
-#endif
-      }
-      break;
-    }
-
-    case WM_COMMAND:
-      switch (LOWORD(wParam)) {
-        case IDOK: {
-          int listCt = static_cast<int>(
-              SendMessage(GetDlgItem(hWnd, IDC_EVENTLIST), LB_GETCOUNT, 0, 0));
-          int selCt = static_cast<int>(SendMessage(
-              GetDlgItem(hWnd, IDC_EVENTLIST), LB_GETSELCOUNT, 0, 0));
-          int *selList = new int[selCt];
-
-          SendMessage(GetDlgItem(hWnd, IDC_EVENTLIST), LB_GETSELITEMS,
-                      (WPARAM)selCt, (LPARAM)selList);
-          mod->addPFNodes.SetCount(selCt);
-          for (int i = 0; i < selCt; i++) {
-            mod->addPFNodes[i] = selList[i];
-          }
-
-          delete[] selList;
-
-          EndDialog(hWnd, 1);
-          break;
-        }
-        case IDCANCEL:
-          mod->pfNodes.ZeroCount();
-          EndDialog(hWnd, 0);
-          break;
-      }
-      break;
-
-    case WM_CLOSE:
-      mod->pfNodes.ZeroCount();
-      EndDialog(hWnd, 0);
-      break;
-
-    default:
-      return FALSE;
-  }
-  return TRUE;
-}
-
-// ----------------------------------------------------------------------------
-
-void GhostTrails::PickPFEvents(HWND hWnd) {
-#if MAX_RELEASE >= 60000
-
-  Tab<INode *> pfEvents;
-  int numberOfNodes = 1;
-  ;
+// The dialog to choose from the collected events is a Qt dialog (GTAddEventsDialog in GTDialogs.cpp), it is shown by the rollup.
+void GhostTrails::CollectPFEvents(Tab<INode *>& events) {
+  events.ZeroCount();
 
   TimeValue t = GetCOREInterface()->GetTime();
 
-  pfNodes.ZeroCount();
-  addPFNodes.ZeroCount();
+  INode *node = NULL;
+  Interval ivalid;
 
-  for (int i = 0; i < numberOfNodes; i++) {
-    INode *node;
-    Interval ivalid;
+  pblock->GetValue(pb_particle_node, t, node, ivalid, 0);
 
-    pblock->GetValue(pb_particle_node, t, node, ivalid, i);
+  if (!node) return;
 
-    if (node) {
-      ObjectState tos = node->EvalWorldState(t, TRUE);
+  ObjectState tos = node->EvalWorldState(t, TRUE);
 
-      if (tos.obj->IsParticleSystem()) {
-        IParticleObjectExt *epobj = (IParticleObjectExt *)tos.obj->GetInterface(
-            PARTICLEOBJECTEXT_INTERFACE);
+  if (!tos.obj || !tos.obj->IsParticleSystem()) return;
 
-        if (epobj) {
-          MyEnumProc dep;
-#if MAX_RELEASE_R9
-          tos.obj->DoEnumDependents(&dep);
-#else
-          tos.obj->EnumDependents(&dep);
-#endif
-          for (int i = 0; i < dep.Nodes.Count(); i++) {
-            Interval valid;
-            INode *node = dep.Nodes[i];
+  IParticleObjectExt *epobj = (IParticleObjectExt *)tos.obj->GetInterface(PARTICLEOBJECTEXT_INTERFACE);
 
-            Object *obj = node->GetObjectRef();
+  if (!epobj) return;
 
-            if ((obj) && (obj->GetInterface(PARTICLEGROUP_INTERFACE))) {
-              pfNodes.Append(1, &node);
-            }
-          }
-        }
-      }
+  MyEnumProc dep;
+  tos.obj->DoEnumDependents(&dep);
+
+  for (int i = 0; i < dep.Nodes.Count(); i++) {
+    INode *eventNode = dep.Nodes[i];
+
+    Object *obj = eventNode->GetObjectRef();
+
+    if ((obj) && (obj->GetInterface(PARTICLEGROUP_INTERFACE))) {
+      events.Append(1, &eventNode);
     }
   }
-  if (pfNodes.Count() > 0) {
-    int iret = static_cast<int>(DialogBoxParam(hInstance,
-                                               MAKEINTRESOURCE(IDD_ADD_DIALOG),
-                                               hWnd, AddDlgProc, (LPARAM)this));
-    if ((iret) && (addPFNodes.Count() > 0)) {
-      theHold.Begin();
-      for (int i = 0; i < addPFNodes.Count(); i++) {
-        int index = addPFNodes[i];
-        INode *node = pfNodes[index];
-        pblock->Append(pb_pfeventlist, 1, &node);
-      }
-      theHold.Accept(GetString(IDS_ADDEVENTS));
-
-      ghosttrails_param_blk.InvalidateUI();
-    }
-  }
-#endif
 }
+
+// ----------------------------------------------------------------------------

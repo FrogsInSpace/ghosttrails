@@ -11,6 +11,8 @@
 
 class IProgress {
  public:
+  virtual ~IProgress() = default;
+
   virtual void progressStart() = 0;
   virtual void progressNotify(int progress, int total) = 0;
   virtual void progressEnd() = 0;

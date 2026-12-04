@@ -36,6 +36,7 @@
 #include <STDMAT.H>
 
 #include "Logging.h"
+#include "GhostTrailsQtUI.h"
 
 #define A_RENDER (A_PLUGIN1)
 #define PBLOCK_REF 0
@@ -45,20 +46,6 @@
 
 // The material channel ID of the particle age mapping channel.
 static const int AGE_CHAN = 2;
-
-HWND GhostTrails::rollupHandles[NUM_ROLLUPS];
-
-// ----------------------------------------------------------------------------
-
-void GhostTrailsDlgProc::DeleteThis() {
-  LOGIT;
-  DebugPrint(_T("GhostTrailsDlgProc::DeleteThis() \n"));
-  // rollupHandles[rollup_id] = 0;
-  delete this;
-  LOGIT;
-}
-
-// ----------------------------------------------------------------------------
 
 BOOL GhostTrails::debugLogging = FALSE;
 
@@ -87,12 +74,42 @@ public:
   }  // returns fixed parsable name (scripter-visible name)
   HINSTANCE HInstance() { return hInstance; }  // returns owning module handle
   ~GhostTrailsClassDesc() {}
+
+  // The rollups are Qt widgets (GTRollups.cpp), one per parameter map.
+  MaxSDK::QMaxParamBlockWidget* CreateQtWidget(ReferenceMaker& owner, IParamBlock2& paramBlock, const MapID paramMapID, MSTR& rollupTitle,
+    int& rollupFlags, int& rollupCategory) override;
 };
 
 // ----------------------------------------------------------------------------
 
 static GhostTrailsClassDesc GhostTrailsDesc;
 ClassDesc2* GetGhostTrailsDesc() { return &GhostTrailsDesc; }
+
+MaxSDK::QMaxParamBlockWidget* GhostTrailsClassDesc::CreateQtWidget(ReferenceMaker& owner, IParamBlock2& paramBlock, const MapID paramMapID,
+  MSTR& rollupTitle, int& /*rollupFlags*/, int& /*rollupCategory*/) {
+  if (paramBlock.ID() != GhostTrails::ghosttrails_params) return nullptr;
+
+  int titleId = 0;
+  switch (paramMapID) {
+  case GhostTrails::ghosttrails_map_main:
+    titleId = IDS_PARAMS1;
+    break;
+  case GhostTrails::ghosttrails_map_meshparams:
+    titleId = IDS_PARAMS2;
+    break;
+  case GhostTrails::ghosttrails_map_apply:
+    titleId = IDS_PARAMS3;
+    break;
+  case GhostTrails::ghosttrails_particle:
+    titleId = IDS_PARAMS4;
+    break;
+  default:
+    return nullptr;
+  }
+
+  rollupTitle = GetString(titleId);
+  return CreateGhostTrailsRollupWidget(owner, paramBlock, paramMapID);
+}
 
 
 // --------------------------------------------------------------------------------------------------------
@@ -108,7 +125,8 @@ class ParticlePickerPBValidator : public PBValidator {
     static Object* ob;
 
     INode* node = (INode*)v.r;
-    if (node->GetObjectRef() && GetParticleInterface(node->GetObjectRef()))
+    // tyFlow is accepted through its own interface, so its legacy "Enable Particle Interface" option can stay off
+    if (node->GetObjectRef() && (GetParticleInterface(node->GetObjectRef()) || ParticleStateBuilder::isTyFlowNode(node)))
       return TRUE;
     else
       return FALSE;
@@ -124,16 +142,18 @@ static ParticlePickerPBValidator particleValidator;
 #define p_end end
 #endif
 
+// The UI is built with Qt (see GTRollups.cpp and ClassDesc2::CreateQtWidget()), so no p_ui entries are needed.
+// The Qt widgets are connected to the parameters by their object names, which are set to the internal parameter names (the _T("...") strings below).
+// With P_MULTIMAP and P_AUTO_UI_QT only the parameter map IDs are given, the rollup title comes from CreateQtWidget().
 // clang-format off
 ParamBlockDesc2 ghosttrails_param_blk(GhostTrails::ghosttrails_params, _T("main"), 0, &GhostTrailsDesc,
-  P_AUTO_CONSTRUCT + P_AUTO_UI + P_MULTIMAP, PBLOCK_REF,
+  P_AUTO_CONSTRUCT + P_AUTO_UI_QT + P_MULTIMAP, PBLOCK_REF,
   // map rollups
   4,
-  GhostTrails::ghosttrails_map_main, IDD_PANEL_MAIN, IDS_PARAMS1, 0, 0, NULL,
-  GhostTrails::ghosttrails_map_meshparams, IDD_PANEL_MESHPARAMS, IDS_PARAMS2, 0, 0, NULL,
-  GhostTrails::ghosttrails_map_apply, IDD_PANEL_APPLY, IDS_PARAMS3, 0, 0, NULL,
-  GhostTrails::ghosttrails_particle, IDD_PANEL_PARTICLE, IDS_PARAMS4, 0, 0, NULL,
-  //ghosttrails_map_wizards,  IDD_PANEL_WIZARDS, IDS_PARAMS3, 0, 0, NULL,
+  GhostTrails::ghosttrails_map_main,
+  GhostTrails::ghosttrails_map_meshparams,
+  GhostTrails::ghosttrails_map_apply,
+  GhostTrails::ghosttrails_particle,
 
 
 // START: Original Parameters
@@ -141,7 +161,6 @@ ParamBlockDesc2 ghosttrails_param_blk(GhostTrails::ghosttrails_params, _T("main"
 GhostTrails::pb_frames, _T("old_frames"), TYPE_INT, P_ANIMATABLE, IDS_OLDFRAMES_SPIN,
 p_default, 3,
 p_range, 0, 100000,
-p_ui, GhostTrails::ghosttrails_map_main, TYPE_SPINNER, EDITTYPE_INT, IDC_MAIN_FRAMES_EDIT, IDC_MAIN_FRAMES_SPIN, SPIN_AUTOSCALE,
 p_end,
 GhostTrails::pb_segments, _T("segments"), TYPE_INT, 0, IDS_SEGMENTS_SPIN,
 p_default, 3,
@@ -150,12 +169,10 @@ p_range, 1, 10000,
 p_end,
 GhostTrails::pb_flipnormals, _T("flipNormals"), TYPE_BOOL, 0, IDS_FLIPNORMALS,
 p_default, FALSE,
-p_ui, GhostTrails::ghosttrails_map_meshparams, TYPE_SINGLECHEKBOX, IDC_FLIPNORMALS,
 p_end,
 GhostTrails::pb_splinesteps, _T("spline steps"), TYPE_INT, 0, IDS_SPLINESTEPS_SPIN,
 p_default, 6,
 p_range, 0, 10000,
-p_ui, GhostTrails::ghosttrails_map_meshparams, TYPE_SPINNER, EDITTYPE_INT, IDC_SPLINESTEPS_EDIT, IDC_SPLINESTEPS_SPIN, SPIN_AUTOSCALE,
 p_end,
 // END: Original Parameters.
 
@@ -163,115 +180,95 @@ p_end,
 // Parameters
 GhostTrails::pb_type, _T("moving or still"), TYPE_INT, 0, IDS_MOVINGORANCHORED,
 p_default, 0,
-p_ui, GhostTrails::ghosttrails_map_main, TYPE_RADIO, 2, IDC_MAIN_TYPE_MOVING, IDC_MAIN_TYPE_ANCHORED,
 p_end,
 GhostTrails::pb_userange, _T("pb_userange"), TYPE_BOOL, 0, IDS_USERANGE,
 p_default, FALSE,
-p_ui, GhostTrails::ghosttrails_map_main, TYPE_SINGLECHEKBOX, IDC_MAIN_USERANGE,
 p_end,
 
 GhostTrails::pb_startframe, _T("start frame"), TYPE_INT, 0, IDS_STARTFRAME_SPIN,
 p_default, 0,
 p_range, 0, 100000000,
-p_ui, GhostTrails::ghosttrails_map_main, TYPE_SPINNER, EDITTYPE_TIME, IDC_MAIN_STARTFRAME_EDIT, IDC_MAIN_STARTFRAME_SPIN, SPIN_AUTOSCALE,
 p_end,
 GhostTrails::pb_endframe, _T("end frame"), TYPE_INT, 0, IDS_ENDFRAME_SPIN,
 p_default, GetTicksPerFrame(),
 p_range, 0, 100000000,
-p_ui, GhostTrails::ghosttrails_map_main, TYPE_SPINNER, EDITTYPE_TIME, IDC_MAIN_ENDFRAME_EDIT, IDC_MAIN_ENDFRAME_SPIN, SPIN_AUTOSCALE,
 p_end,
 
 //Mesh Parameters
 GhostTrails::pb_segsperframe, _T("segments per frame"), TYPE_FLOAT, 0, IDS_SEGSPERFRAME_SPIN,
 p_default, 1.0,
 p_range, .0001, 10000.0,
-p_ui, GhostTrails::ghosttrails_map_meshparams, TYPE_SPINNER, EDITTYPE_POS_FLOAT, IDC_SEGSPERFRAME_EDIT, IDC_SEGSPERFRAME_SPIN, 0.1f,
 p_end,
 
 GhostTrails::pb_urepeat, _T("pb_urepeat"), TYPE_FLOAT, 0, IDS_UREPEAT_SPIN,
 p_default, 1.0,
 p_range, .0001, 10000.0,
-p_ui, GhostTrails::ghosttrails_map_meshparams, TYPE_SPINNER, EDITTYPE_FLOAT, IDC_UREPEAT_EDIT, IDC_UREPEAT_SPIN, 0.1f,
 p_end,
 
 //Apply_Tex Parameters
 GhostTrails::pb_apply_tex_b, _T("pb_apply_tex_b"), TYPE_BOOL, P_TRANSIENT, IDS_APPLY_TEX_B,
 p_default, FALSE,
-p_ui, GhostTrails::ghosttrails_map_apply, TYPE_SINGLECHEKBOX, IDC_APPLY_TEX_B,
 p_end,
 
 GhostTrails::pb_apply_tex_vrepeat, _T("pb_apply_tex_vrepeat"), TYPE_FLOAT, P_TRANSIENT, IDS_APPLY_TEX_VREPEAT,
 p_default, 1.0,
 p_range, .0001, 10000.0,
-p_ui, GhostTrails::ghosttrails_map_apply, TYPE_SPINNER, EDITTYPE_FLOAT, IDC_APPLY_TEX_VREPEAT_EDIT, IDC_APPLY_TEX_VREPEAT_SPIN, 1.0f,
 p_end,
 
 //Apply_Fade Parameters	
 GhostTrails::pb_apply_fade_b, _T("pb_apply_fade_b"), TYPE_BOOL, P_TRANSIENT, IDS_APPLY_FADE_B,
 p_default, FALSE,
-p_ui, GhostTrails::ghosttrails_map_apply, TYPE_SINGLECHEKBOX, IDC_APPLY_FADE_B,
 p_end,
 
 GhostTrails::pb_apply_fade_mp, _T("pb_apply_fade_mp"), TYPE_FLOAT, P_TRANSIENT, IDS_APPLY_FADE_MP,
 p_default, .8,
 p_range, .0001, 1.0,
-p_ui, GhostTrails::ghosttrails_map_apply, TYPE_SPINNER, EDITTYPE_POS_FLOAT, IDC_APPLY_FADE_MP_EDIT, IDC_APPLY_FADE_MP_SPIN, 0.1f,
 p_end,
 
 // Particle Trails On/Off
 GhostTrails::pb_particle_trails_b, _T("pb_particle_trails_b"), TYPE_BOOL, 0, IDS_PARTICLE_B,
 p_default, FALSE,
-p_ui, GhostTrails::ghosttrails_particle, TYPE_SINGLECHEKBOX, IDC_PARTICLE_ENABLE,
 p_end,
 
 // Particle Node reference
 GhostTrails::pb_particle_node, _T("pb_particle_node"), TYPE_INODE, 0, IDS_PARTICLE_NODE,	// not animatable
-p_ui, GhostTrails::ghosttrails_particle, TYPE_PICKNODEBUTTON, IDC_PARTICLE_CHOOSE,
 p_validator, & particleValidator,
 p_prompt, IDS_PARTICLE_NODE_PROMPT,
 p_end,
 
 GhostTrails::pb_generate_map, _T("generateMap"), TYPE_BOOL, 0, IDS_GENERATE_MAP,
 p_default, TRUE,
-p_ui, GhostTrails::ghosttrails_map_meshparams, TYPE_SINGLECHEKBOX, IDC_GENERATE_MAP,
 p_end,
 GhostTrails::pb_generate_age_map, _T("generateAgeMap"), TYPE_BOOL, 0, IDS_GENERATE_AGE_MAP,
 p_default, FALSE,
-p_ui, GhostTrails::ghosttrails_particle, TYPE_SINGLECHEKBOX, IDC_GENERATE_AGE_MAP,
 p_end,
 
 // PFlow event filtering
 GhostTrails::pb_useallpf, _T("useAllPFEvents"), TYPE_BOOL, 0, IDS_USEALLPFEVENTS,
 p_default, TRUE,
-p_ui, GhostTrails::ghosttrails_particle, TYPE_SINGLECHEKBOX, IDC_USEALLPF,
 p_end,
-GhostTrails::pb_pfeventlist, _T("pfEventList"), TYPE_INODE_TAB, 0, P_AUTO_UI | P_VARIABLE_SIZE, IDS_PFEVENTLIST,
-p_ui, GhostTrails::ghosttrails_particle, TYPE_NODELISTBOX, IDC_PFLIST, 0, 0, IDC_PFREMOVE,
+GhostTrails::pb_pfeventlist, _T("pfEventList"), TYPE_INODE_TAB, 0, P_VARIABLE_SIZE, IDS_PFEVENTLIST,
 p_end,
 
 GhostTrails::pb_skippart, _T("pb_skippart"), TYPE_INT, 0, IDS_SKIPPART,
 p_default, 1,
 p_range, 1, 1000,
-p_ui, GhostTrails::ghosttrails_particle, TYPE_SPINNER, EDITTYPE_INT, IDC_PARTICLE_SKIPPARTS_EDIT, IDC_PARTICLE_SKIPPARTS_SPIN, SPIN_AUTOSCALE,
 p_end,
 
 GhostTrails::pb_startpart, _T("pb_startpart"), TYPE_INT, 0, IDS_STARTPART,
 p_default, 1,
 p_range, 1, 1000,
-p_ui, GhostTrails::ghosttrails_particle, TYPE_SPINNER, EDITTYPE_INT, IDC_PARTICLE_STARTPART_EDIT, IDC_PARTICLE_STARTPART_SPIN, SPIN_AUTOSCALE,
 p_end,
 
 
 // String or Stretch mapping option.
 GhostTrails::pb_maptype, _T("maptype"), TYPE_INT, 0, IDS_MAPTYPE,
 p_default, 0,
-p_ui, GhostTrails::ghosttrails_map_meshparams, TYPE_RADIO, 2, IDC_MAPTYPE_STRING, IDC_MAPTYPE_STRETCH,
 p_end,
 
 GhostTrails::pb_nummtls, _T("pb_nummtls"), TYPE_INT, 0, IDS_NUMMTLS,
 p_default, 1,
 p_range, 1, 1000,
-p_ui, GhostTrails::ghosttrails_map_meshparams, TYPE_SPINNER, EDITTYPE_INT, IDC_NUMMTLS_EDIT, IDC_NUMMTLS_SPIN, SPIN_AUTOSCALE,
 p_end,
 
 // Render params for segs per frame and spline steps. Added for v 3.61
@@ -279,25 +276,20 @@ p_end,
 GhostTrails::pb_segsperframe_render, _T("segments per frame render"), TYPE_FLOAT, 0, IDS_SEGSPERFRAME_RENDER,
 p_default, 1.0,
 p_range, .0001, 10000.0,
-p_ui, GhostTrails::ghosttrails_map_meshparams, TYPE_SPINNER, EDITTYPE_POS_FLOAT, IDC_SEGSPERFRAME_RENDER_EDIT, IDC_SEGSPERFRAME_RENDER_SPIN, 0.1f,
 p_end,
 GhostTrails::pb_segsperframe_render_on, _T("segments_render_on"), TYPE_BOOL, 0, IDS_SEGSPERFRAME_USE_RENDER,
 p_default, FALSE,
-p_ui, GhostTrails::ghosttrails_map_meshparams, TYPE_SINGLECHEKBOX, IDC_SEGMENT_IS_RENDER,
 p_end,
 GhostTrails::pb_splinesteps_render, _T("spline steps render"), TYPE_INT, 0, IDS_SPLINESTEPS_RENDER,
 p_default, 6,
 p_range, 0, 10000,
-p_ui, GhostTrails::ghosttrails_map_meshparams, TYPE_SPINNER, EDITTYPE_INT, IDC_SPLINESTEPS_RENDER_EDIT, IDC_SPLINESTEPS_RENDER_SPIN, SPIN_AUTOSCALE,
 p_end,
 GhostTrails::pb_splinesteps_render_on, _T("splinesteps_render_on"), TYPE_BOOL, 0, IDS_SPLINESTEPS_USE_RENDER,
 p_default, FALSE,
-p_ui, GhostTrails::ghosttrails_map_meshparams, TYPE_SINGLECHEKBOX, IDC_SPLINESTEPS_IS_RENDER,
 p_end,
 
 GhostTrails::pb_use_pflow_mtlids, _T("usePFlowMtlIDs"), TYPE_BOOL, 0, IDS_USE_PFLOW_MTLIDS,
 p_default, FALSE,
-p_ui, GhostTrails::ghosttrails_particle, TYPE_SINGLECHEKBOX, IDC_USE_PFLOW_MTLIDS,
 p_end,
 
 
@@ -340,145 +332,7 @@ pb_urepeat,
 
 // ----------------------------------------------------------------------------
 
-void EnableRollup_Main(HWND hWnd, IParamBlock2* pblock) {
-  LOGIT;
-  if (hWnd == 0) return;
-
-  BOOL bIsAnchored = FALSE;
-  pblock->GetValue(GhostTrails::pb_type, TimeValue(0), bIsAnchored, FOREVER);
-
-  if (!bIsAnchored) {
-    pblock->SetValue(GhostTrails::pb_userange, TimeValue(0), false);
-  }
-
-  BOOL bShowRange /*, bShowLag*/;
-  pblock->GetValue(GhostTrails::pb_userange, TimeValue(0), bShowRange, FOREVER);
-  // pblock->GetValue(GhostTrails::pb_type, TimeValue(0), bShowLag, FOREVER);
-  // bShowLag = !bShowLag;
-
-  {
-    // Start Frame.
-    EnableWindow(GetDlgItem(hWnd, IDC_MAIN_TEXT1), bShowRange);
-    ISpinnerControl* ISpin =
-      GetISpinner(GetDlgItem(hWnd, IDC_MAIN_STARTFRAME_SPIN));
-    if (ISpin) ISpin->Enable(bShowRange);
-  }
-
-  {
-    // End Frame.
-    EnableWindow(GetDlgItem(hWnd, IDC_MAIN_TEXT2), bShowRange);
-    ISpinnerControl* ISpin2 =
-      GetISpinner(GetDlgItem(hWnd, IDC_MAIN_ENDFRAME_SPIN));
-    if (ISpin2) ISpin2->Enable(bShowRange);
-  }
-  {
-    // Frames to lag.
-    EnableWindow(GetDlgItem(hWnd, IDC_MAIN_TEXT3), !bIsAnchored);
-    ISpinnerControl* ISpin2 =
-      GetISpinner(GetDlgItem(hWnd, IDC_MAIN_FRAMES_SPIN));
-    if (ISpin2) ISpin2->Enable(!bIsAnchored);
-  }
-
-  {  // The things that are only greyed out no bIsRegd
-    // Anchored Radio.
-    EnableWindow(GetDlgItem(hWnd, IDC_MAIN_TYPE_ANCHORED), TRUE);
-
-    // Range Check Box
-    EnableWindow(GetDlgItem(hWnd, IDC_MAIN_USERANGE), bIsAnchored);
-  }
-
-  LOGIT;
-}
-// ----------------------------------------------------------------------------
-
-void EnableRollup_MeshParams(HWND hWnd, IParamBlock2* pblock) {
-  LOGIT;
-  if (hWnd == 0) return;
-
-  // enable because we're registered (always true now in free version).
-  BOOL bEnable = TRUE;
-
-  // Segs Per Frames.
-  BOOL bUseRenderSegs = FALSE;
-  pblock->GetValue(GhostTrails::pb_segsperframe_render_on, 0, bUseRenderSegs,
-    FOREVER);
-
-  EnableWindow(GetDlgItem(hWnd, IDC_SEGSPERFRAME_VIEWPORT_LABEL), bEnable);
-  EnableWindow(GetDlgItem(hWnd, IDC_SEGSPERFRAME_RENDER_LABEL),
-    bEnable && bUseRenderSegs);
-
-  EnableWindow(GetDlgItem(hWnd, IDC_SEGMENT_IS_RENDER), bEnable);
-  ISpinnerControl* ISpin = GetISpinner(GetDlgItem(hWnd, IDC_SEGSPERFRAME_SPIN));
-  if (ISpin) ISpin->Enable(bEnable);
-  ISpinnerControl* ISpinRender =
-    GetISpinner(GetDlgItem(hWnd, IDC_SEGSPERFRAME_RENDER_SPIN));
-  if (ISpinRender) ISpinRender->Enable(bEnable && bUseRenderSegs);
-
-  BOOL bUseRenderSplineSteps = FALSE;
-  pblock->GetValue(GhostTrails::pb_splinesteps_render_on, 0,
-    bUseRenderSplineSteps, FOREVER);
-  EnableWindow(GetDlgItem(hWnd, IDC_SPLINESTEPS_RENDER_LABEL),
-    bUseRenderSplineSteps);
-  ISpinRender = GetISpinner(GetDlgItem(hWnd, IDC_SPLINESTEPS_RENDER_SPIN));
-  if (ISpinRender) ISpinRender->Enable(bUseRenderSplineSteps);
-
-  // URepeat
-  EnableWindow(GetDlgItem(hWnd, IDC_MESHPARAMS_TEXT3), bEnable);
-  ISpinnerControl* ISpinURepeat =
-    GetISpinner(GetDlgItem(hWnd, IDC_UREPEAT_SPIN));
-  if (ISpinURepeat) ISpinURepeat->Enable(bEnable);
-
-  LOGIT;
-}
-
-// ----------------------------------------------------------------------------
-
-void EnableRollup_Apply(HWND hWnd, IParamBlock2* pblock) {
-  LOGIT;
-  if (hWnd == 0) return;
-
-  TCHAR pchEditContents[200];
-  BOOL bShowTex, bShowFade, bShowButton;
-  pblock->GetValue(GhostTrails::pb_apply_tex_b, TimeValue(0), bShowTex,
-    FOREVER);
-  pblock->GetValue(GhostTrails::pb_apply_fade_b, TimeValue(0), bShowFade,
-    FOREVER);
-  GetWindowText(GetDlgItem(hWnd, IDC_APPLY_TEX_EDIT), pchEditContents, 199);
-  bShowButton = bShowFade || (bShowTex && *pchEditContents);
-
-  {
-    // Button.
-    EnableWindow(GetDlgItem(hWnd, IDC_APPLY_APPLY), bShowButton);
-  }
-
-  {
-    // Tex.
-    EnableWindow(GetDlgItem(hWnd, IDC_APPLY_TEX_EDIT), bShowTex);
-    EnableWindow(GetDlgItem(hWnd, IDC_APPLY_TEX_TEXT), bShowTex);
-    EnableWindow(GetDlgItem(hWnd, IDC_APPLY_TEX_TEXT2), bShowTex);
-    EnableWindow(GetDlgItem(hWnd, IDC_APPLY_TEX_BROWSE), bShowTex);
-    ISpinnerControl* ISpin =
-      GetISpinner(GetDlgItem(hWnd, IDC_APPLY_TEX_VREPEAT_SPIN));
-    if (ISpin) ISpin->Enable(bShowTex);
-  }
-  {
-    // Fade.
-
-    EnableWindow(GetDlgItem(hWnd, IDC_APPLY_FADE_TEXT1), bShowFade);
-    ISpinnerControl* ISpin2 =
-      GetISpinner(GetDlgItem(hWnd, IDC_APPLY_FADE_MP_SPIN));
-    if (ISpin2) ISpin2->Enable(bShowFade);
-  }
-
-  {  // The things that are only greyed out no bIsRegd (always TRUE now).
-    EnableWindow(GetDlgItem(hWnd, IDC_APPLY_TEX_B), TRUE);
-    EnableWindow(GetDlgItem(hWnd, IDC_APPLY_FADE_B), TRUE);
-  }
-
-  LOGIT;
-}
-
-// ----------------------------------------------------------------------------
+// The enabling and disabling of the controls (formerly EnableRollup_Main/_MeshParams/_Apply) is done by the Qt rollups, see GTRollups.cpp.
 
 IObjParam* GhostTrails::ip = NULL;
 
@@ -1801,20 +1655,6 @@ void GhostTrails::BeginEditParams(IObjParam* ip, ULONG flags,
   // LOGIT;
   this->ip = ip;
   GhostTrailsDesc.BeginEditParams(ip, this, flags, prev);
-
-  // init the array - the UserDlgProcs will set the values.
-  for (int i = 0; i < NUM_ROLLUPS; i++) rollupHandles[i] = 0;
-
-  ghosttrails_param_blk.SetUserDlgProc(
-    ghosttrails_map_main, new GhostTrailsDlgProc(this, ghosttrails_map_main));
-  ghosttrails_param_blk.SetUserDlgProc(
-    ghosttrails_map_meshparams,
-    new GhostTrailsDlgProc(this, ghosttrails_map_meshparams));
-  ghosttrails_param_blk.SetUserDlgProc(
-    ghosttrails_map_apply,
-    new GhostTrailsDlgProc(this, ghosttrails_map_apply));
-  ghosttrails_param_blk.SetUserDlgProc(
-    ghosttrails_particle, new GhostTrailsDlgProc(this, ghosttrails_particle));
   // LOGIT;
 }
 
@@ -1870,6 +1710,9 @@ RefResult GhostTrails::NotifyRefChanged(Interval changeInt,
       LOGIT;
       ParamID changing_param = pblock->LastNotifyParamID();
       LOGIT;
+
+      // Lets the Qt rollups update their state (UpdateParameterUI), e.g. enable/disable controls and redraw the viewports.
+      ghosttrails_param_blk.InvalidateUI(changing_param);
 
       if (changing_param == GhostTrails::pb_particle_node) {
         // We don't need to propagate changes when the particle system
@@ -2223,7 +2066,9 @@ BOOL GhostTrails::GetShapeAtTime(INode* theNode, PolyShape& theShape,
 
 // ----------------------------------------------------------------------------
 
-BOOL GhostTrailsDlgProc::Apply(HWND hWnd) {
+BOOL GhostTrails::ApplyEffects(HWND hWnd, const TCHAR* texFilename) {
+  GhostTrails* const ssm = this;
+
   BOOL bTex;
   ssm->pblock->GetValue(GhostTrails::pb_apply_tex_b, TimeValue(0), bTex,
     FOREVER);
@@ -2277,8 +2122,8 @@ BOOL GhostTrailsDlgProc::Apply(HWND hWnd) {
       // ssm->pblock->GetValue(pb_apply_tex_edit, TimeValue(0), pValue,
       // FOREVER); _tcscat(buffer, pValue);
 
-      // Get the value from the windowText, incase hasn't been enacted.
-      GetWindowText(GetDlgItem(hWnd, IDC_APPLY_TEX_EDIT), buffer, MAX_PATH);
+      // The path from the text field of the rollup (it may not have been entered with return yet).
+      _tcsncpy_s(buffer, MAX_PATH, texFilename ? texFilename : _T(""), _TRUNCATE);
 
       // Create New Bitmap Tex
       BitmapTex* pDefBmpTex = NewDefaultBitmapTex();
@@ -2568,7 +2413,7 @@ BOOL GhostTrails::IsParticleTrails() {
 
 // ----------------------------------------------------------------------------
 
-void GhostTrails::RecalculateParticleTrails(HWND hWndButton) {
+void GhostTrails::RecalculateParticleTrails(IProgress* pProgress) {
   ScopeLock scopeLock(&critSec);
 
   isRebuildingTrails = TRUE;
@@ -2605,10 +2450,9 @@ void GhostTrails::RecalculateParticleTrails(HWND hWndButton) {
   }
 
   NullProgress nullProgress;
-  ButtonProgress buttonProgress(hWndButton);
   ParticleStateBuilder::buildState(partState, pParticleNode, animRange.Start(),
     animRange.End(), GetTicksPerFrame(),
-    &buttonProgress, pEventList);
+    pProgress ? pProgress : &nullProgress, pEventList);
 
   // DlgProgress dlgProgress(&partState, animRange, pParticleNode, pEventList,
   // limited);  dlgProgress.doRecalc();
@@ -2618,6 +2462,16 @@ void GhostTrails::RecalculateParticleTrails(HWND hWndButton) {
   NotifyDependents(FOREVER, PART_ALL, REFMSG_CHANGE);
   // if(theNode)
   //	theNode->InvalidateWS();
+}
+
+// ----------------------------------------------------------------------------
+
+void GhostTrails::ClearParticleTrails() {
+  ScopeLock scopeLock(&critSec);
+
+  partState.clearParticles();
+
+  NotifyDependents(FOREVER, PART_ALL, REFMSG_CHANGE);
 }
 
 // ----------------------------------------------------------------------------

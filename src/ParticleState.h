@@ -113,6 +113,20 @@ class ParticleSystemState {
     PS_NUMBERSYSTEMS
   };
 
+  // Figures about the stored data, for the UI
+  struct Statistics {
+    int numPaths = 0;                 // tracked particles (paths)
+    int numTrailPaths = 0;            // paths with at least two keys (the ones that make a trail)
+    long long numKeys = 0;            // keys of all paths
+    int maxKeysPerPath = 0;
+    TimeValue firstBirth = 0;         // earliest birth and latest death of the paths with keys (ticks)
+    TimeValue lastDeath = 0;
+    TimeValue maxLifeTime = 0;        // longest living path (ticks)
+    ParticleSystemType sourceType = PS_STANDARD;
+    unsigned long long sceneBytes = 0;   // approximate size of the data in the .max file (without chunk headers)
+    unsigned long long memoryBytes = 0;  // approximate size in memory
+  };
+
   ParticleSystemState();
   ParticleSystemState(const TimeValue& start, const TimeValue& end);
 
@@ -145,6 +159,8 @@ class ParticleSystemState {
   void makeTestSpline(std::wstring splineName = std::wstring(L"TestParticleSpline"));
 
   void calculateMaximumParticleAge();
+
+  Statistics getStatistics() const;
 
   IOResult save(ISave*);
   IOResult load(ILoad*);

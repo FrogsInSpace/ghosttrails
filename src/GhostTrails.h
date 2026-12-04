@@ -32,6 +32,7 @@
 #include "meshadj.h"
 
 #include "ParticleState.h"
+#include "ghosttrailsparams.h"
 
 #include "FunPub.h"
 
@@ -43,78 +44,19 @@ extern HINSTANCE hInstance;
 
 class GTWorkingValues;
 class ITrailSource;
+class IProgress;
 
 // ----------------------------------------------------------------------------
 
-class GhostTrails : public Modifier, public GTInterface {
+// The parameter IDs (pb_xxx) and the rollup IDs are defined in ghosttrailsparams.h (GTParamIds), so that the Qt UI can use them too.
+class GhostTrails : public Modifier, public GTInterface, public GTParamIds {
  public:
-  // enums for various parameters in the pblock
-  enum {
-    pb_frames = 0,       // published - must not change
-    pb_segments = 1,     // published - must not change
-    pb_flipnormals = 2,  // published - must not change
-    pb_splinesteps = 3,  // published - must not change
-
-    pb_type,
-    pb_userange,
-    pb_startframe,
-    pb_endframe,
-    pb_segsperframe,
-    pb_urepeat,
-
-    pb_apply_tex_b,        // transient - order not important, put last
-    pb_apply_tex_edit,     // transient - order not important, put last
-    pb_apply_tex_vrepeat,  // transient - order not important, put last
-    pb_apply_fade_b,       // transient - order not important, put last
-    pb_apply_fade_mp,      // transient - order not important, put last
-
-    pb_particle_trails_b,  // Use particle system (yes/no)
-    pb_particle_node,      // Particle system node
-
-    pb_generate_map,  // normal UV mapping
-    pb_generate_age_map,
-
-    pb_useallpf,     // use all pflow event checkbox
-    pb_pfeventlist,  // list of pflow events
-
-    pb_skippart,   // every n'th particle
-    pb_startpart,  // start at particle n
-
-    pb_maptype,  // String or Stretch Mapping
-    pb_nummtls,  // Number of material IDs
-
-    pb_segsperframe_render,     // segments/frame value when rendering.
-    pb_segsperframe_render_on,  // whether the render-time segments value should
-                                // be used.
-
-    pb_splinesteps_render_DEPRECATED,  // DO NOT USE
-    pb_splinesteps_render_on,  // whether the render-time spline steps value
-                               // should be used.
-    pb_splinesteps_render,     // spline steps value to use while rendering.
-
-    pb_use_pflow_mtlids  // Use Particle Flow material IDs (added in
-                         // 3dsmax2018).
-  };
-
   enum GTMapType { eString = 0, eStretch };
-
-  enum GTParamType { ghosttrails_params };
-  enum GTRollupType {
-    ghosttrails_map_main,
-    ghosttrails_map_meshparams,
-    ghosttrails_map_apply,
-    ghosttrails_particle,
-    NUM_ROLLUPS
-  };
 
   // Parameter block
   IParamBlock2* pblock;     // ref 0
   IParamBlock2* pblockBAD;  // ref 0
   static IObjParam* ip;     // Access to the interface
-
-  // Array of rollup handles. Updated by the user dlg proc after BeginEditParams
-  // creates them.
-  static HWND rollupHandles[NUM_ROLLUPS];
 
 // From Animatable
 #if MAX_RELEASE_R15
@@ -204,16 +146,27 @@ class GhostTrails : public Modifier, public GTInterface {
   // Is this modifier using the particle trails feature?
   BOOL IsParticleTrails();
 
-  // Recalculate the ParticleSystemState for this modifier.
-  void RecalculateParticleTrails(HWND hWnd);
+  // Recalculate the ParticleSystemState for this modifier. The progress (may be null) is reported to the given IProgress.
+  void RecalculateParticleTrails(IProgress* pProgress);
+
+  // Is there particle animation (from the last regenerate or from the loaded scene) to snapshot?
+  bool HasParticleTrails() const { return partState.numParticles() > 0; }
+
+  // Figures about the stored particle data (iterates over all keys, so do not call it for every UI update)
+  ParticleSystemState::Statistics GetParticleStatistics() const { return partState.getStatistics(); }
+
+  // Deletes the stored particle data
+  void ClearParticleTrails();
 
   // Snapshot the particle trails to a spline
   void SnapToSpline();
 
-  // For PFlow event filtering
-  Tab<INode*> pfNodes;
-  Tab<int> addPFNodes;
-  void PickPFEvents(HWND hWnd);
+  // Collects the particle flow event nodes of the chosen particle system (the candidates for the PFlow event list).
+  void CollectPFEvents(Tab<INode*>& events);
+
+  // Creates the material/maps for the "Effects" rollup and applies it to the node of this modifier.
+  // texFilename is the texture path from the Effects rollup. Returns TRUE if an effect has been applied.
+  BOOL ApplyEffects(HWND hParent, const TCHAR* texFilename);
 
   // Temporary table to hold particle flow events while rendering. See the
   // implementation of GhostTrails::RenderBegin() for why.
@@ -232,7 +185,7 @@ class GhostTrails : public Modifier, public GTInterface {
 
   // Called from the MaxScript regenerate_particle_trails() method.
   virtual void RegenerateParticleTrails() {
-    RecalculateParticleTrails((HWND)0);
+    RecalculateParticleTrails(nullptr);
   }
 
   static BOOL isDebugLogging();
@@ -256,8 +209,6 @@ class GhostTrails : public Modifier, public GTInterface {
 
   Point3 getPosAtTime(TimeValue time, INode* node);
 
-  HWND _hwndWizards;
-
   // Holds the particle trails animation info (if any)
   ParticleSystemState partState;
 
@@ -274,40 +225,6 @@ class GhostTrails : public Modifier, public GTInterface {
 };
 
 // ----------------------------------------------------------------------------
-
-class GhostTrailsDlgProc : public ParamMap2UserDlgProc {
- public:
-  GhostTrails* ssm;
-  int rollup_id;
-
-  GhostTrailsDlgProc(int rollupID) : ssm(0), rollup_id(rollupID) {}
-  GhostTrailsDlgProc(GhostTrails* ssm_in, int rollupID)
-      : ssm(ssm_in), rollup_id(rollupID) {}
-
-#ifdef MAX64
-  INT_PTR DlgProc(TimeValue t, IParamMap2* map, HWND hWnd, UINT msg,
-                  WPARAM wParam, LPARAM lParam);
-#else
-  BOOL DlgProc(TimeValue t, IParamMap2* map, HWND hWnd, UINT msg, WPARAM wParam,
-               LPARAM lParam);
-#endif
-  void DeleteThis();
-
-  void SetThing(ReferenceTarget* m) { ssm = (GhostTrails*)m; }
-
-  BOOL Apply(HWND hWnd);
-};
-
-// ----------------------------------------------------------------------------
-
-void EnableRollup_Main(HWND hWnd, IParamBlock2* pblock);
-void EnableRollup_MeshParams(HWND hWnd, IParamBlock2* pblock);
-void EnableRollup_Apply(HWND hWnd, IParamBlock2* pblock);
-BOOL g_IsRegistrationCodeValid(const char* pchCode, DWORD* pLicType = NULL);
-
-// ----------------------------------------------------------------------------
-
-const int GHOSTTRAILS_MAXREGISTRATIONCODELENGTH = 100;
 
 #define GHOSTTRAILS_CLASS_ID Class_ID(0x4e32e5b7, 0x668e2c09)
 

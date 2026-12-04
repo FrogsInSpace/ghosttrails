@@ -34,6 +34,7 @@ class ParticleStateBuilder {
                         Tab<INode*>* pfEventList = NULL);
 
   static bool isParticleFlowNode(INode* node);
+  static bool isTyFlowNode(INode* node);
 
  protected:
   // called by buildState()
@@ -42,6 +43,10 @@ class ParticleStateBuilder {
                                     TimeValue endTime, TimeValue stepTime,
                                     IProgress* pProgress,
                                     Tab<INode*>* pfEventList);
+
+  // tyFlow objects (index based tyFlow particle interface)
+  static int buildTyFlowState(ParticleSystemState& pstate, INode* pParticleSystem, TimeValue startTime,
+                              TimeValue endTime, TimeValue stepTime, IProgress* pProgress);
 
   // Find the material ID from a PFlow particle group node and return it. IF
   // it can't be found, return 1.
