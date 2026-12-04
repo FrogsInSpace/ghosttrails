@@ -10,6 +10,9 @@
 // The GitHub logo (custom resource of type PNG), shown on the button of the Parameters rollup
 #define IDB_PNG1                        131
 
+// The "Buy me a coffee" image (custom resource of type PNG), shown on the donation button of the Parameters rollup
+#define IDB_PNG2                        132
+
 // String table
 #define IDS_LIBDESCRIPTION              1
 #define IDS_CATEGORY                    2
@@ -67,7 +70,7 @@
 //
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        132
+#define _APS_NEXT_RESOURCE_VALUE        133
 #define _APS_NEXT_COMMAND_VALUE         40001
 #define _APS_NEXT_CONTROL_VALUE         1080
 #define _APS_NEXT_SYMED_VALUE           101

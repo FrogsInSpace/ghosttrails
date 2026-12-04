@@ -20,6 +20,7 @@
 #define GHOSTTRAILS_EDITION_TEXT "Open Source Edition"
 #define GHOSTTRAILS_MAINTAINER "Josef 'spacefrog' Wienerroither"
 #define GHOSTTRAILS_GITHUB_URL "https://github.com/FrogsInSpace/ghosttrails"
+#define GHOSTTRAILS_DONATION_URL "https://buymeacoffee.com/frogsinspace"
 
 // Link on the maintainer name and click target of the About banner (About dialog)
 #define GHOSTTRAILS_MAINTAINER_URL "https://www.frogsinspace.at/?p=3533"

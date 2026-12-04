@@ -1391,13 +1391,28 @@ void GhostTrails::buildMeshUVVertices(GTWorkingValues& wv) {
     // skip stationary trails.
     if (isSkippedTrail(trailIdx, wv)) continue;
 
-    // Handle stretch mapping.
+    // Handle stretch mapping: V runs from 0 to 1 over the levels where the trail actually moves. Stationary levels before that range (before
+    // the particle is born) get 0, the ones after it (after the particle died) get 1. The level list is ordered newest first for moving trails
+    // and oldest first for anchored trails, so the stationary levels are searched from both ends.
     bool bIsStretchMapping = false;
-    int nStationaryLevels = 0;
+    int firstMovingLevel = 0;
+    int lastMovingLevel = 0;
     if (wv.mapType == GhostTrails::eStretch) {
       bIsStretchMapping = true;
-      nStationaryLevels =
-        wv.trailSource->getNumStationaryLevels(trailIdx, wv.caLevelTimes);
+      const int numLevels = static_cast<int>(wv.caLevelTimes.size());
+      lastMovingLevel = numLevels - 1;
+
+      if (numLevels > 1) {
+        const Matrix3 firstTM = wv.trailSource->getTrailTM(trailIdx, wv.caLevelTimes[0], wv.caLevelTimes);
+        while (firstMovingLevel < lastMovingLevel &&
+          wv.trailSource->getTrailTM(trailIdx, wv.caLevelTimes[firstMovingLevel + 1], wv.caLevelTimes).Equals(firstTM))
+          ++firstMovingLevel;
+
+        const Matrix3 lastTM = wv.trailSource->getTrailTM(trailIdx, wv.caLevelTimes[lastMovingLevel], wv.caLevelTimes);
+        while (lastMovingLevel > firstMovingLevel &&
+          wv.trailSource->getTrailTM(trailIdx, wv.caLevelTimes[lastMovingLevel - 1], wv.caLevelTimes).Equals(lastTM))
+          --lastMovingLevel;
+      }
     }
 
     for (int poly = 0; poly < wv.polys; ++poly) {
@@ -1470,14 +1485,10 @@ void GhostTrails::buildMeshUVVertices(GTWorkingValues& wv) {
             }
             else {
               if (bIsStretchMapping) {
-                // TODO
-                if (level >=
-                  (wv.caLevelTimes.size() - 1 - nStationaryLevels))
-                  tV = 1.0f;
+                if (lastMovingLevel <= firstMovingLevel)
+                  tV = 0.0;  // the trail doesn't move
                 else
-                  tV = ((float)level) /
-                  (wv.fLevelsIfShowAll - nStationaryLevels);
-
+                  tV = CLAMP((double)(level - firstMovingLevel) / (double)(lastMovingLevel - firstMovingLevel), 0.0, 1.0);
               }
               else {
                 if (level == (wv.caLevelTimes.size() - 1)) {

@@ -64,6 +64,8 @@ IDR_BANNER              RCDATA                  "res\\trails_bgthin.bmp"
 
 IDB_PNG1                PNG                     "res\\GitHub_Lockup_Black.png"
 
+IDB_PNG2                PNG                     "res\\BuyMeACoffee.png"
+
 
 /////////////////////////////////////////////////////////////////////////////
 //

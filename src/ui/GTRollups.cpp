@@ -170,6 +170,16 @@ GTMainRollup::GTMainRollup(ReferenceMaker& owner, IParamBlock2& paramBlock) : GT
 	_githubPixmap = GTLoadPixmap(IDB_PNG1, L"PNG");
 	UpdateGithubIcon();
 	ui->githubButton->setToolTip(QStringLiteral(GHOSTTRAILS_GITHUB_URL));
+
+	// The donation image is colored (not tinted). It is scaled to the height of the GitHub logo, its width follows from the aspect ratio.
+	const QPixmap donationPixmap = GTLoadPixmap(IDB_PNG2, L"PNG");
+	if (!donationPixmap.isNull())
+	{
+		const int iconHeight = ui->donationButton->iconSize().height();
+		ui->donationButton->setIcon(QIcon(donationPixmap));
+		ui->donationButton->setIconSize(QSize(std::max(1, donationPixmap.width() * iconHeight / std::max(1, donationPixmap.height())), iconHeight));
+	}
+	ui->donationButton->setToolTip(QStringLiteral(GHOSTTRAILS_DONATION_URL));
 	ui->loggingCheck->setChecked(GhostTrails::isDebugLogging() != FALSE);
 
 	// The logging option is only offered in Hybrid and Debug builds (GT_SHOW_LOG_OPTION is defined for those in the project file)
@@ -318,6 +328,11 @@ void GTMainRollup::on_githubButton_clicked()
 	QDesktopServices::openUrl(QUrl(QStringLiteral(GHOSTTRAILS_GITHUB_URL)));
 }
 
+void GTMainRollup::on_donationButton_clicked()
+{
+	QDesktopServices::openUrl(QUrl(QStringLiteral(GHOSTTRAILS_DONATION_URL)));
+}
+
 void GTMainRollup::on_aboutButton_clicked()
 {
 	GTAboutDialog dialog(window());
@@ -387,6 +402,18 @@ void GTMeshRollup::RefreshState(TimeValue t)
 
 	ui->segsRenderSpin->setEnabled(segsRender != FALSE);
 	ui->stepsRenderSpin->setEnabled(stepsRender != FALSE);
+
+	// The mapping type only applies to the mapping coordinates of channel 1. U Repeat is also used by the age map (channel 2), which is
+	// generated independently of the mapping coordinates, so it stays enabled as long as one of the two is on.
+	BOOL generateMap = TRUE;
+	BOOL generateAgeMap = FALSE;
+	_pblock->GetValue(GhostTrails::pb_generate_map, t, generateMap, FOREVER);
+	_pblock->GetValue(GhostTrails::pb_generate_age_map, t, generateAgeMap, FOREVER);
+
+	ui->stringRadio->setEnabled(generateMap != FALSE);
+	ui->stretchRadio->setEnabled(generateMap != FALSE);
+	ui->uRepeatLabel->setEnabled(generateMap != FALSE || generateAgeMap != FALSE);
+	ui->uRepeatSpin->setEnabled(generateMap != FALSE || generateAgeMap != FALSE);
 }
 
 // ================================================================================================
@@ -576,8 +603,8 @@ void GTParticleRollup::UpdateDataButtons()
 	ui->clearButton->setEnabled(hasData);
 
 	// The orientation option only matters for sources with a particle orientation (Particle Flow, tyFlow). The shapes of standard (legacy)
-	// particle systems always follow the path. A legacy system is known as soon as it is assigned: the option is switched on and disabled then.
-	// Otherwise it needs stored data of a source with a particle orientation.
+	// particle systems always follow the path. A legacy system is known as soon as it is assigned: the option is disabled then (the stored
+	// value is not touched). Otherwise it needs stored data of a source with a particle orientation.
 	const bool legacySource = (modifier != nullptr && modifier->IsLegacyParticleSource());
 	ui->followPathCheck->setEnabled(!legacySource && hasData && modifier->GetParticleSourceType() == ParticleSystemState::PS_PARTICLEFLOW);
 

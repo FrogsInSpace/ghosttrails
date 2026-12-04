@@ -89,6 +89,7 @@ protected:
 private Q_SLOTS:
 	void on_aboutButton_clicked();
 	void on_githubButton_clicked();
+	void on_donationButton_clicked();
 	void on_loggingCheck_clicked(bool checked);
 
 private:
