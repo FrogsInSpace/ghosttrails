@@ -359,6 +359,7 @@ GTMeshRollup::GTMeshRollup(ReferenceMaker& owner, IParamBlock2& paramBlock) : GT
 	BindName(ui->stepsRenderCheck, GhostTrails::pb_splinesteps_render_on);
 	BindName(ui->stepsRenderSpin, GhostTrails::pb_splinesteps_render);
 	BindName(ui->flipNormalsCheck, GhostTrails::pb_flipnormals);
+	BindName(ui->smoothCheck, GhostTrails::pb_smooth);
 	BindName(ui->generateMapCheck, GhostTrails::pb_generate_map);
 	BindName(ui->generateAgeMapCheck, GhostTrails::pb_generate_age_map);
 	BindName(ui->mapTypeGroup, GhostTrails::pb_maptype);
@@ -496,6 +497,7 @@ GTParticleRollup::GTParticleRollup(ReferenceMaker& owner, IParamBlock2& paramBlo
 	BindName(ui->startPartSpin, GhostTrails::pb_startpart);
 	BindName(ui->skipPartSpin, GhostTrails::pb_skippart);
 	BindName(ui->usePFlowMtlIdsCheck, GhostTrails::pb_use_pflow_mtlids);
+	BindName(ui->followPathCheck, GhostTrails::pb_follow_path);
 
 	RefreshState(GetCOREInterface()->GetTime());
 	UpdateStatistics();

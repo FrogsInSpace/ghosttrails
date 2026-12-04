@@ -60,6 +60,8 @@
 #define IDS_SPLINESTEPS_USE_RENDER      1542
 #define IDS_USE_PFLOW_MTLIDS            1543
 #define IDS_REMOVEEVENTS                1544
+#define IDS_FOLLOW_PATH                 1545
+#define IDS_SMOOTH                      1546
 
 // Next default values for new objects
 //

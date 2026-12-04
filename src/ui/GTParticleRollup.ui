@@ -214,6 +214,16 @@
         </property>
        </widget>
       </item>
+      <item row="3" column="0" colspan="2">
+       <widget class="QCheckBox" name="followPathCheck">
+        <property name="toolTip">
+         <string>Orients the extruded shape to the direction of travel instead of using the orientation of the particle (Particle Flow, tyFlow). Standard particle systems are always oriented to the direction of travel.</string>
+        </property>
+        <property name="text">
+         <string>Orient to Direction of Travel</string>
+        </property>
+       </widget>
+      </item>
      </layout>
     </widget>
    </item>

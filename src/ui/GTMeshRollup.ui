@@ -137,6 +137,19 @@
         </property>
        </widget>
       </item>
+      <item row="5" column="0" colspan="2">
+       <widget class="QCheckBox" name="smoothCheck">
+        <property name="toolTip">
+         <string>On: the whole mesh is one smoothing group. Off: sharp corners of the shape stay sharp (smoothing groups from the smooth flags of the shape).</string>
+        </property>
+        <property name="text">
+         <string>Smooth</string>
+        </property>
+        <property name="checked">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
      </layout>
     </widget>
    </item>

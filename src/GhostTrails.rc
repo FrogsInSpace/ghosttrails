@@ -137,6 +137,8 @@ BEGIN
     IDS_SPLINESTEPS_USE_RENDER "Spline Steps (render) enabled"
     IDS_USE_PFLOW_MTLIDS    "Use PFlow Material IDs"
     IDS_REMOVEEVENTS        "Remove Events"
+    IDS_FOLLOW_PATH         "Orient to Direction of Travel"
+    IDS_SMOOTH              "Smooth"
 END
 
 #endif    // English (United States) resources

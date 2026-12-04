@@ -292,6 +292,15 @@ GhostTrails::pb_use_pflow_mtlids, _T("usePFlowMtlIDs"), TYPE_BOOL, 0, IDS_USE_PF
 p_default, FALSE,
 p_end,
 
+GhostTrails::pb_follow_path, _T("followPath"), TYPE_BOOL, 0, IDS_FOLLOW_PATH,
+p_default, FALSE,
+p_end,
+
+// The default is the look of the earlier versions (one smoothing group)
+GhostTrails::pb_smooth, _T("smooth"), TYPE_BOOL, 0, IDS_SMOOTH,
+p_default, TRUE,
+p_end,
+
 
 p_end
 );
@@ -926,6 +935,10 @@ void GhostTrails::buildMeshFaces(GTWorkingValues& wv) {
   // count the number of active trails so far
   int activeTrailCount = 0;
 
+  // Smooth: one smoothing group for all faces, otherwise the groups follow the smooth flags of the shape points
+  BOOL smooth = TRUE;
+  if (pblock) pblock->GetValue(pb_smooth, wv.t, smooth, FOREVER);
+
   for (int nTrail = 0; nTrail < wv.trailSource->numTrails(); nTrail++) {
     // skip stationary trails.
     if (isSkippedTrail(nTrail, wv)) continue;
@@ -974,7 +987,9 @@ void GhostTrails::buildMeshFaces(GTWorkingValues& wv) {
           // Special case for smoothing from last segment
           if ((piece == pieces - 1) && firstSmooth) smoothGroup |= 1;
 
-          mesh.faces[face].setSmGroup(1);
+          const DWORD faceSmGroup = smooth ? 1 : smoothGroup;
+
+          mesh.faces[face].setSmGroup(faceSmGroup);
           mesh.faces[face].setMatID(mtlID);
           if (!wv.flipNormals) {
             mesh.faces[face].setEdgeVisFlags(1, 1, 0);
@@ -985,7 +1000,7 @@ void GhostTrails::buildMeshFaces(GTWorkingValues& wv) {
             mesh.faces[face++].setVerts(v1, v4, v2);
           }
 
-          mesh.faces[face].setSmGroup(1);
+          mesh.faces[face].setSmGroup(faceSmGroup);
           mesh.faces[face].setMatID(mtlID);
           if (!wv.flipNormals) {
             mesh.faces[face].setEdgeVisFlags(0, 1, 1);
@@ -1494,6 +1509,13 @@ void GhostTrails::buildMeshVertices(GTWorkingValues& wv) {
   // Get the NodeTM of the shape at time T.
   Matrix3 level0TM = wv.theNode->GetObjectTM(wv.t);
 
+  // Standard particle systems only deliver positions, so their shape always follows the path. For sources with an orientation
+  // (Particle Flow, tyFlow) the particle TM is used, unless the user asks for the path direction.
+  BOOL followPath = FALSE;
+  if (pblock) pblock->GetValue(pb_follow_path, wv.t, followPath, FOREVER);
+  const bool orientAlongPath =
+    followPath || (partState.getSourceSystemType() != ParticleSystemState::PS_PARTICLEFLOW);
+
   // Create the vertices!
   for (int nTrail = 0; nTrail < wv.trailSource->numTrails(); nTrail++) {
     // skip stationary trails.
@@ -1523,10 +1545,7 @@ void GhostTrails::buildMeshVertices(GTWorkingValues& wv) {
         // to follow the path of the particle. We have to do this because the
         // maxscript interface to 3dsmax4-style particle systems only returns
         // positions to us.
-        if (IsParticleTrails() &&
-          (partState.getSourceSystemType() !=
-            ParticleSystemState::PS_PARTICLEFLOW) &&
-          (wv.caLevelTimes.size() > 0)) {
+        if (IsParticleTrails() && orientAlongPath && (wv.caLevelTimes.size() > 0)) {
           AffineParts aa;
           decomp_affine(levelLTM, &aa);
           Point3 keyPos = aa.t;
@@ -2460,6 +2479,8 @@ void GhostTrails::RecalculateParticleTrails(IProgress* pProgress) {
   isRebuildingTrails = FALSE;
 
   NotifyDependents(FOREVER, PART_ALL, REFMSG_CHANGE);
+  // The notification only invalidates the node, so the new trails are shown right away only with an explicit redraw
+  GetCOREInterface()->RedrawViews(GetCOREInterface()->GetTime());
   // if(theNode)
   //	theNode->InvalidateWS();
 }
@@ -2472,6 +2493,7 @@ void GhostTrails::ClearParticleTrails() {
   partState.clearParticles();
 
   NotifyDependents(FOREVER, PART_ALL, REFMSG_CHANGE);
+  GetCOREInterface()->RedrawViews(GetCOREInterface()->GetTime());
 }
 
 // ----------------------------------------------------------------------------

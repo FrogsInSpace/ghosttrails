@@ -61,6 +61,10 @@ struct GTParamIds
 		pb_splinesteps_render_on,          // whether the render-time spline steps value should be used.
 		pb_splinesteps_render,             // spline steps value to use while rendering.
 
-		pb_use_pflow_mtlids  // Use Particle Flow material IDs (added in 3dsmax2018).
+		pb_use_pflow_mtlids,  // Use Particle Flow material IDs (added in 3dsmax2018).
+
+		pb_follow_path,  // Orient the shape along the particle path, also for sources with particle orientation (Particle Flow, tyFlow).
+
+		pb_smooth  // One smoothing group for the whole mesh (on, the look of the earlier versions) or the groups from the smooth flags of the shape.
 	};
 };
